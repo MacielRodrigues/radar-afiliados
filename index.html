@@ -1,0 +1,58 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Afiliados</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:white;font-family:Arial,sans-serif}
+header{padding:24px;background:#172554}
+main{padding:20px;max-width:800px;margin:auto}
+.card{background:#1e293b;padding:20px;border-radius:16px;margin-bottom:15px}
+h1,h2{margin-top:0}
+small{color:#94a3b8}
+button{background:#2563eb;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-size:16px;cursor:pointer}
+.valor{color:#4ade80;font-size:28px;font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+<h1>Radar Afiliados</h1>
+<small>Painel de gerenciamento</small>
+</header>
+<main>
+<div class="card">
+<h2>Visão geral</h2>
+<p>Produtos cadastrados: 1</p>
+<p>Comissões registradas:</p>
+<div class="valor">R$ 0,00</div>
+</div>
+<div class="card">
+<h2>Meus produtos</h2>
+<h3>JBL Wave Buds 2</h3>
+<p>Preço cadastrado: R$ 309,00</p>
+<p>Comissão cadastrada: 9%</p>
+<p>Ganho estimado por venda:</p>
+<div class="valor">R$ 27,81</div>
+<br>
+<button onclick="copiar()">Copiar link de afiliado</button>
+</div>
+<div class="card">
+<h2>Automação</h2>
+<p>Aguardando configuração.</p>
+</div>
+</main>
+<script>
+async function copiar(){
+try{
+await navigator.clipboard.writeText('https://meli.la/15EmBsR');
+alert('Link copiado!');
+}catch(e){
+prompt('Copie o link:','https://meli.la/15EmBsR');
+}
+}
+</script>
+</body>
+</html>
