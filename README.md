@@ -1,4 +1,4 @@
-# Radar Afiliados 1.3.1
+# Radar Afiliados 1.3.3
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -23,3 +23,13 @@ O Mercado Livre não disponibiliza API oficial de afiliados. Gere links no porta
 ## Lançamento comercial de 26/12/2026
 
 O operador vinculou o canal público Radar Ofertas Brasil ao perfil de afiliado e autorizou os três links oficiais do lote inaugural. PUBLICAR foi ativado na configuração de produção (preview continua em teste). O próximo cron cadastra o lote uma única vez, se dentro da janela de 26/12, com 30 minutos entre horários e validade no fim do dia de Brasília. A fila não reabre links duplicados ou cancelados e pode atrasar os envios para preservar o intervalo mínimo. Consulte /api/lote-comercial-status para acompanhar estados sem expor a chave do painel. O diagnóstico aprovado não é mais executado pelo cron. A coleta e geração de novos links continuam manuais.
+
+
+## Integração Shopee (preparação v1.3.2)
+
+O módulo shopee.js está desativado por padrão em produção e preview. Não executa consultas no cron, não gera links e não publica produtos. Após a aprovação como afiliado e a liberação da Open API, conferir a documentação do portal do afiliado do Brasil antes de habilitar. Cadastre SHOPEE_APP_ID e SHOPEE_APP_SECRET exclusivamente como segredos Cloudflare (nunca no GitHub ou no chat). A configuração SHOPEE_ENABLED deve permanecer false até autorização para testar. O endpoint autenticado GET /api/shopee/status verifica somente configuração; POST /api/shopee/teste, com a chave do painel, tenta uma consulta limitada a um produto apenas quando habilitado. Rodar node teste-shopee.mjs com Node 24; as respostas são simuladas e não fazem chamadas externas. Mercado Livre e seus agendamentos permanecem ativos.
+
+
+## Seleção de ofertas (v1.3.3, simulação)
+
+O módulo selecao.js recebe produtos normalizados de um futuro coletor, sem chamar nenhuma API, gerar links ou inserir ofertas na fila. Requer dados verificados há no máximo uma hora, validade futura (até sete dias), disponibilidade, desconto real calculado a partir dos preços informados de pelo menos 10%, avaliação >= 4, pelo menos 20 vendidos e comissão positiva. Pontuação: desconto 35%, popularidade 25%, avaliação 15%, comissão 25%. Critérios provisórios, ajustáveis após dados reais. Deduplica por provedor e ID e aceita IDs já publicados fornecidos pelo chamador; a integração ao histórico persistente ainda não foi implementada. POST /api/selecao/preview (chave do painel, JSON com itens, limit opcional e jaPublicados opcional) é apenas uma simulação autenticada; não confia nesses dados para publicar. O contrato real do coletor depende da API aprovada. Execute node teste-selecao.mjs para testes locais sem rede.
