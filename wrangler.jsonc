@@ -3,7 +3,7 @@
   "name": "radar-afiliados",
   "main": "worker.js",
   "keep_vars": true,
-  "vars": {"PUBLICAR": "true", "SHOPEE_ENABLED": "false"},
+  "vars": {"PUBLICAR": "true", "SHOPEE_ENABLED": "false", "SHOPEE_CAPTACAO_ENABLED": "false"},
   "compatibility_date": "2026-12-25",
   "assets": {
     "directory": "./public",
@@ -16,7 +16,7 @@
   "durable_objects": {"bindings":[{"name":"FILA","class_name":"Fila"}]},
   "migrations":[{"tag":"v1","new_sqlite_classes":["Fila"]}],
   "previews": {
-    "vars": {"PUBLICAR": "false", "SHOPEE_ENABLED": "false"},
+    "vars": {"PUBLICAR": "false", "SHOPEE_ENABLED": "false", "SHOPEE_CAPTACAO_ENABLED": "false"},
     "durable_objects": {"bindings": [{"name": "FILA", "class_name": "Fila"}]}
   },
   "observability": {

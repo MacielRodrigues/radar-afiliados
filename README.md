@@ -1,4 +1,4 @@
-# Radar Afiliados 1.3.3
+# Radar Afiliados 1.3.4
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -33,3 +33,8 @@ O módulo shopee.js está desativado por padrão em produção e preview. Não e
 ## Seleção de ofertas (v1.3.3, simulação)
 
 O módulo selecao.js recebe produtos normalizados de um futuro coletor, sem chamar nenhuma API, gerar links ou inserir ofertas na fila. Requer dados verificados há no máximo uma hora, validade futura (até sete dias), disponibilidade, desconto real calculado a partir dos preços informados de pelo menos 10%, avaliação >= 4, pelo menos 20 vendidos e comissão positiva. Pontuação: desconto 35%, popularidade 25%, avaliação 15%, comissão 25%. Critérios provisórios, ajustáveis após dados reais. Deduplica por provedor e ID e aceita IDs já publicados fornecidos pelo chamador; a integração ao histórico persistente ainda não foi implementada. POST /api/selecao/preview (chave do painel, JSON com itens, limit opcional e jaPublicados opcional) é apenas uma simulação autenticada; não confia nesses dados para publicar. O contrato real do coletor depende da API aprovada. Execute node teste-selecao.mjs para testes locais sem rede.
+
+
+## Captação Shopee (v1.3.4, preparação)
+
+POST /api/shopee/captacao exige a chave do painel e as duas flags SHOPEE_ENABLED e SHOPEE_CAPTACAO_ENABLED em true, além das credenciais. Ambas ficam false em produção e preview. O coletor consulta no máximo duas páginas de vinte produtos; remove IDs repetidos, inválidos e ofertas fora do período; retorna somente candidatos para validação. Interrompe em erros ou limite, sem novas tentativas. Não roda no cron, não insere na fila e não altera os três links do Mercado Livre. Os nomes de campos do GraphQL são provisórios: confirmar o contrato brasileiro com a documentação autenticada antes de ativar. Preços, taxa de comissão e desconto retornados são campos informados pela API, sem conversão presumida. Não há comprovação de estoque, preço anterior ou atribuição do link. Por isso, não entram no seletor de publicação até esses dados serem validados. Execute node teste-captacao.mjs para testes com rede substituída.

@@ -1,6 +1,7 @@
 import {statusShopee, testarShopee} from "./shopee.js";
 import {selecionarOfertas} from "./selecao.js";
-const VERSION = "1.3.3";
+import {captarShopee} from "./captacao.js";
+const VERSION = "1.3.4";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -287,31 +288,15 @@ export default {
         return Response.json(selecionarOfertas(body.itens,{limit:body.limit??10,jaPublicados:body.jaPublicados??[]}),{headers:{'Cache-Control':'no-store'}});
       } catch {return new Response('Entrada inválida.',{status:400});}
     }
-    if (path === '/api/shopee/status' || path === '/api/shopee/teste') {
+    if (path === '/api/shopee/status' || path === '/api/shopee/teste' || path === '/api/shopee/captacao') {
       if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
         return new Response('Acesso negado.',{status:401});
-      if (path === '/api/selecao/preview') {
-      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
-        return new Response('Acesso negado.',{status:401});
-      if (request.method !== 'POST') return new Response(null,{status:405});
-      try {
-        const leitor=request.body?.getReader();
-        if(!leitor) throw Error();
-        const decoder=new TextDecoder(); let corpo='', bytes=0;
-        while(true){const {done,value}=await leitor.read(); if(done) break;
-          bytes+=value.byteLength;
-          if(bytes>128000){await leitor.cancel();return new Response('Entrada grande demais.',{status:413});}
-          corpo+=decoder.decode(value,{stream:true});
-        }
-        corpo+=decoder.decode();
-        const body=JSON.parse(corpo);
-        return Response.json(selecionarOfertas(body.itens,{limit:body.limit??10,jaPublicados:body.jaPublicados??[]}),{headers:{'Cache-Control':'no-store'}});
-      } catch {return new Response('Entrada inválida.',{status:400});}
-    }
-    if (path === '/api/shopee/status' && request.method === 'GET')
+      if (path === '/api/shopee/status' && request.method === 'GET')
         return Response.json(statusShopee(env),{headers:{'Cache-Control':'no-store'}});
       if (path === '/api/shopee/teste' && request.method === 'POST')
         return Response.json(await testarShopee(env),{headers:{'Cache-Control':'no-store'}});
+      if (path === '/api/shopee/captacao' && request.method === 'POST')
+        return Response.json(await captarShopee(env),{headers:{'Cache-Control':'no-store'}});
       return new Response(null,{status:405});
     }
     if (path === '/api/lote-comercial-status') {
