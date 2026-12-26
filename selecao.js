@@ -44,3 +44,13 @@ export function selecionarOfertas(itens,{agora=Date.now(),limit=10,jaPublicados=
   const ordenados=[...aprovados.values()].sort((a,b)=>b.pontuacao-a.pontuacao || a.chave.localeCompare(b.chave));
   return {modo:'simulacao',recebidos:itens.length,elegiveis:ordenados.length,rejeitados,selecionados:ordenados.slice(0,limit)};
 }
+
+// Prévia Shopee: não transforma preços, descontos ou taxas ainda não validados.
+// Ordena pelas métricas de vendas e avaliação; não autoriza publicação.
+export function priorizarPreviaShopee(itens,agora=Date.now()){
+  return itens.filter(x=>x?.provedor==='shopee' && x.validade>agora && x.consultadoEm<=agora &&
+    agora-x.consultadoEm<=MAX_IDADE && numero(x.avaliacao,4,5) && numero(x.vendidos,20,1e9) &&
+    numero(x.taxaComissaoInformada,0.000001,100) && numero(x.descontoInformado,0.000001,100))
+    .map(x=>({...x,pontuacaoPrevia:Math.round(100*(0.6*Math.min(Math.log10(x.vendidos+1)/4,1)+0.4*x.avaliacao/5))}))
+    .sort((a,b)=>b.pontuacaoPrevia-a.pontuacaoPrevia || a.id.localeCompare(b.id));
+}

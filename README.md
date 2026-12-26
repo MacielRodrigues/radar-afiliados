@@ -1,4 +1,4 @@
-# Radar Afiliados 1.3.5
+# Radar Afiliados 1.3.6
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -43,3 +43,8 @@ POST /api/shopee/captacao exige a chave do painel e as duas flags SHOPEE_ENABLED
 ## Geração de links Shopee (v1.3.5, preparação)
 
 POST /api/shopee/link exige chave administrativa e JSON com o campo produto (URL direta de produto Shopee Brasil). A geração só acontece com SHOPEE_ENABLED e SHOPEE_LINKS_ENABLED em true e credenciais presentes; ambas ficam false por padrão. O módulo links-shopee.js prepara o contrato provisório generateShortLink, assina a consulta, envia uma única chamada e aceita exclusivamente links curtos HTTPS nos domínios permitidos. Sub IDs reservados: radar e telegram. Não segue redirecionamentos, não usa links comuns como fallback, não tenta novamente em erro e não publica nem registra na fila. O contrato GraphQL e os domínios retornados devem ser verificados na documentação autenticada do Brasil. Um link retornado ainda requer validação de destino e atribuição; não prova comissão nem autorização de divulgação. Rodar node teste-links-shopee.mjs para validar o módulo em ambiente simulado. Depois da aprovação, testar um único produto em modo prévia antes de ligar automação.
+
+
+## Fluxo integrado (v1.3.6, prévia)
+
+GET /api/shopee/fluxo (chave do painel) lê o resumo da última execução e a contagem de produtos por estado; POST inicia uma prévia apenas com as quatro flags SHOPEE_ENABLED, SHOPEE_CAPTACAO_ENABLED, SHOPEE_LINKS_ENABLED e SHOPEE_FLUXO_ENABLED ligadas e credenciais presentes. A rede fica desativada por padrão. O Durable Object reserva uma execução por hora, busca até 40 candidatos, prioriza avaliação e vendas com presença de desconto/comissão informados (sem presumir suas unidades), compara o ID com a URL, bloqueia produtos previamente reservados e gera até um link por ciclo. Resultados e reservas persistem separadamente da fila comercial. Não há chamadas adicionais em caso de erro ou envio incerto. A regra de classificação completa de selecao.js depende de preço anterior, disponibilidade e unidades verificados e não pode ser aplicada à resposta ainda não validada. O fluxo não grava na fila de publicação nem roda no cron: são bloqueios intencionais até validação do contrato, estoque, atribuição do link e autorização de publicação Shopee. Limite de três chamadas de API por prévia integrada, não abrangendo endpoints de diagnóstico manual. Teste node teste-fluxo-shopee.mjs usa banco em memória e rede simulada. Nenhuma alteração à agenda Mercado Livre.

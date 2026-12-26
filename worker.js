@@ -2,7 +2,8 @@ import {statusShopee, testarShopee} from "./shopee.js";
 import {selecionarOfertas} from "./selecao.js";
 import {captarShopee} from "./captacao.js";
 import {gerarLinkShopee} from "./links-shopee.js";
-const VERSION = "1.3.5";
+import {FluxoShopee} from "./fluxo-shopee.js";
+const VERSION = "1.3.6";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -101,6 +102,7 @@ export class Fila {
   constructor(ctx, env) {
     this.env = env;
     this.sql = ctx.storage.sql;
+    this.fluxoShopee = new FluxoShopee(this.sql,env);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ofertas(
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
@@ -202,6 +204,11 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/shopee-fluxo') {
+      if(request.method==='GET')return Response.json(this.fluxoShopee.status(),{headers:{'Cache-Control':'no-store'}});
+      if(request.method==='POST')return Response.json(await this.fluxoShopee.executar(),{headers:{'Cache-Control':'no-store'}});
+      return new Response(null,{status:405});
+    }
     if (caminho === '/teste-real-status') return this.statusTesteReal();
     if (caminho === '/lote-comercial-status') return this.statusLoteComercial();
     if (caminho === '/cron') {
@@ -288,6 +295,13 @@ export default {
         const body=JSON.parse(corpo);
         return Response.json(selecionarOfertas(body.itens,{limit:body.limit??10,jaPublicados:body.jaPublicados??[]}),{headers:{'Cache-Control':'no-store'}});
       } catch {return new Response('Entrada inválida.',{status:400});}
+    }
+    if (path === '/api/shopee/fluxo') {
+      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
+        return new Response('Acesso negado.',{status:401});
+      if (!['GET','POST'].includes(request.method))return new Response(null,{status:405});
+      try{return await fila(env).fetch(new Request('https://interno/shopee-fluxo',{method:request.method}));}
+      catch{return new Response('Fila indisponível.',{status:503});}
     }
     if (path === '/api/shopee/status' || path === '/api/shopee/teste' || path === '/api/shopee/captacao' || path === '/api/shopee/link') {
       if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
