@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radar Afiliados</title>
+<link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0f172a;color:white;font-family:Arial,sans-serif}
@@ -15,36 +16,115 @@ h1,h2{margin-top:0}
 small{color:#94a3b8}
 button{background:#2563eb;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-size:16px;cursor:pointer}
 .valor{color:#4ade80;font-size:28px;font-weight:bold}
-input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
+textarea{resize:vertical;width:100%;font:inherit}input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
+summary{cursor:pointer;padding:12px 0;color:#93c5fd}#identificado{overflow-wrap:anywhere}#ganho{color:#86efac}
+img{max-width:100%;max-height:250px;display:block;margin:12px auto;border-radius:12px}button{margin:5px 0}button:disabled{cursor:default}.par{display:grid;grid-template-columns:1fr 1fr;gap:10px}.par>*{min-width:0}#pausa{background:#0f766e}#modo{line-height:1.6}p{line-height:1.45}
+body{font:16px/1.5 system-ui,sans-serif;background:#091321;color:#e6eef9}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:22px max(16px,calc((100vw - 800px)/2 + 20px));background:#102238}
+h1{font-size:23px;margin:0}h2{font-size:21px;margin:0 0 12px}small{color:#acbfd6}#selo,summary,a{color:#6ce3c8}
+nav{display:flex;gap:12px;justify-content:space-between;margin-bottom:18px;font-size:14px}nav a{text-decoration:none}
+.card{background:#13243a;border:1px solid #263b52}details{margin:14px 0;border-top:1px solid #33465f}
+button{background:#244568;font-weight:600}#atualizar,#preparar,#salvar,#analisar,#buscar{background:#4fdcc1;color:#092523}
+input,textarea{width:100%;min-width:0;font:inherit;color-scheme:dark}label{display:block;font-size:15px}
+code{display:block;overflow-wrap:anywhere;padding:12px;background:#091321}#agenda{margin:20px 0}#agenda input[type=checkbox]{width:auto;display:inline}
+#aviso,#diagnostico{color:#fbc586}article:empty{display:none}
+@media(max-width:520px){main{padding:12px}.card{padding:15px}nav{gap:6px}button{font-size:15px;padding:12px}}
 </style>
 </head>
 <body>
 <header>
 <h1>Radar Afiliados</h1>
-<small>Painel de gerenciamento</small>
+<small>1.7.0 &nbsp; / &nbsp; <b id="selo">VERIFICANDO</b></small>
 </header>
 <main>
-<section class="card">
-<h2>Fila de divulgação</h2>
-<p>Uma oferta a cada 15 minutos. Simulações ficam no histórico e não serão enviadas.</p>
-<label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
+<nav><a href="#acesso">Conexões</a><a href="#ofertas">Ofertas</a><a href="#fila">Fila</a><a href="#historico">Histórico</a></nav>
+<section class="card" id="acesso">
+<h2>Conexões</h2>
+<p id="ambiente" role="status">Verificando o servidor…</p>
+<label>Chave deste painel<input id="chave" type="password" autocomplete="off"></label>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
+<details>
+<summary>Configurar Mercado Livre e Telegram</summary>
+<p>Na Cloudflare, configure os segredos MELI_CLIENT_ID e MELI_CLIENT_SECRET. Cadastre o mesmo endereço de retorno no aplicativo Mercado Livre e em MELI_REDIRECT_URI. Ative PKCE e acesso offline.</p>
+<code id="retornoOauth"></code>
+<button id="oauth">Conectar Mercado Livre</button>
+<p>Para testar, defina TELEGRAM_TEST_CHAT_ID com o ID de um canal privado separado. O bot precisa ser administrador.</p>
+<button id="canal">Testar foto no canal privado</button>
+<p id="diagnostico" role="status"></p>
+</details>
+</section>
+
+<section class="card">
+<small id="ofertas">MERCADO LIVRE</small>
+<h2>Ofertas do Mercado Livre</h2>
+<details>
+<summary>Descobrir mais vendidos · Mercado Livre</summary>
+<p>Revise até cinco produtos a cada seis horas. A consulta usa a chave em Conexões e exige autorização da API no servidor. Pausar a fila também pausa as buscas.</p>
+<label>Categoria do Brasil<input id="categoria" placeholder="Exemplo de ID: MLB432825" maxlength="15"></label>
+<button id="buscar">Salvar categoria e consultar</button>
+<div class="par"><button id="verFonte">Ver resultados salvos</button><button id="desligar">Desligar busca</button></div>
+<button id="amostra">Testar com produto fictício</button>
+<p id="estadoFonte" role="status"></p>
+<div id="candidatos"></div>
+</details>
+<details open>
+<summary>Colar mensagem do aplicativo</summary>
+<label>Texto compartilhado ou link curto<textarea id="share" rows="4" maxlength="45000"></textarea></label>
+<small>Cole também os dados do produto. Para vários itens, separe as mensagens com --- em uma linha. Confira os valores antes de agendar.</small>
+<div class="par"><button id="exemplo">Testar exemplo</button><button id="extrair">Ler lote de mensagens</button></div>
+<label>Ou abrir mensagens de um arquivo .txt<input type="file" id="arquivo" accept=".txt,text/plain"></label>
+<p id="identificado" style="white-space:pre-line"  role="status"></p>
+<label>Produto<input id="produto" maxlength="120"></label>
+<label>Preço anterior (R$)<input id="antes" inputmode="decimal"></label>
+<label>Preço atual (R$)<input id="agora" inputmode="decimal"></label>
+<label>Comissão em % (opcional)<input id="taxa" inputmode="decimal"></label>
+<label>Nota do produto (0 a 5)<input id="nota" inputmode="decimal"></label>
+<label>Imagem opcional (HTTPS de mlstatic.com)<input id="foto" type="url"></label>
+<button id="preparar">Ver rascunho</button>
+<article id="rascunho" aria-live="polite"></article>
+<p id="ganho"></p>
+<button hidden id="individual">Revisar no agendamento individual</button>
+<button hidden id="incluir">Adicionar ao lote local</button>
+</details>
+<p>Cole uma oferta por linha, com os campos separados por |. Use links curtos gerados na sua conta. Confira preços e comissão no Mercado Livre.</p>
+<label>Produto | preço anterior | preço atual | link | comissão (%) | nota | imagem opcional
+<textarea id="lote" rows="4" maxlength="15000" placeholder="Fone | 199,90 | 149,90 | https://meli.la/… | 9 | 4,8"></textarea></label>
+<label>Desconto mínimo (%)<input id="minimo" type="number" min="0" max="99" value="20"></label>
+<div class="par"><label>Nota mínima<input id="notaMin" type="number" min="0" max="5" step=".1" value="4.5"></label>
+<label>Comissão mín. (%)<input id="taxaMin" type="number" min="0" max="100" value="5"></label></div>
+<small>Use zero para aceitar dados ausentes. Prioridade por desconto, depois ganho estimado e nota. Horários previstos das 7h às 22h30 de Brasília, sujeitos à fila.</small>
+<label>Início da simulação (hora local)<input id="inicio" type="datetime-local"></label>
+<button id="analisar">Calcular descontos e ordenar</button>
+<div id="resultado" aria-live="polite"></div>
+<small>O agendamento exige a chave do ambiente atual. Links simulados ficam no histórico e não podem ser cadastrados novamente.</small>
+<button hidden id="importar">Agendar simulações com a chave do painel</button>
+<p id="retorno" role="status"></p>
+</section>
+<section class="card">
+<h2 id="fila">Fila de divulgação</h2>
+<p>Uma oferta a cada 30 minutos, das 7h às 22h30 (Brasília), até 32 por dia. Simulações ficam no histórico e não serão enviadas.</p>
+<button disabled id="pausa">Controle da fila</button>
 <form id="agenda">
-<label>Oferta e preço<input name="titulo" maxlength="240" required></label>
+<input type="hidden" name="revisao">
+<h3>Agendamento individual</h3>
+<p>Para envio real, informe o código do anúncio MLB, preço e link meli.la da sua conta. A fila verifica preço e estoque pela API antes do envio. Sem confirmação, o envio fica bloqueado.</p>
+<label>Nome do produto<input name="titulo" maxlength="240" required></label>
 <label>Link de afiliado HTTPS<input name="link" type="url" required></label>
+<label>Imagem opcional de mlstatic.com<input name="foto" type="url"></label>
+<label>Código do anúncio (MLB + números)<input name="anuncio" placeholder="MLB123456789"></label>
+<label>Preço atual em reais<input name="preco" inputmode="decimal"></label>
+<label><input type="checkbox" name="confirmado" value="sim"> Conferi o anúncio e o link de afiliado na minha conta.</label>
 <label>Data e hora local<input name="horario" type="datetime-local" required></label>
+<button type="reset">Limpar formulário</button>
 <button id="salvar" disabled>Agendar</button>
 </form>
 <p id="aviso" role="alert"></p>
-<h3>Últimas 50 atualizações</h3>
+<h3>Histórico de ofertas</h3>
 <div id="historico"></div>
+<div class="par"><button disabled id="anterior">Mais recentes</button><button disabled id="proxima">Mais antigas</button></div>
 </section>
-<div class="card">
-<h2>Catálogo original</h2>
-</div>
-<div class="card">
-<h2>Meus produtos</h2>
+<details class="card"><summary>Catálogo original · dados sem atualização automática</summary>
 <h3>JBL Wave Buds 2</h3>
 <p>Preço cadastrado: R$ 309,00</p>
 <p>Comissão cadastrada: 9%</p>
@@ -52,13 +132,42 @@ input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a
 <div class="valor">R$ 27,81</div>
 <br>
 <button onclick="copiar()">Copiar link de afiliado</button>
-</div>
-<div class="card">
-</div>
+</details>
 </main>
 <script>
 const el = id => document.getElementById(id);
+el('retornoOauth').textContent=location.origin+'/oauth/callback';
+fetch('/api/status',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+  el('selo').textContent=d.divulgacaoAutomatica?'PUBLICAÇÃO REAL':'SIMULAÇÃO';
+  el('ambiente').textContent=d.painelConfigurado?'Painel configurado. Use a chave deste ambiente.':'Prévia sem chave administrativa. Teste os exemplos abaixo sem informar sua senha.';
+  if(!d.painelConfigurado)for(const id of ['chave','atualizar','canal','oauth'])el(id).disabled=true;
+  if(new URLSearchParams(location.search).get('conectado')==='1'){
+    el('ambiente').textContent+=' Autorização recebida. Consulte o catálogo.';
+    history.replaceState(null,'','/');
+  }
+}).catch(()=>el('ambiente').textContent='Servidor indisponível.');
+async function acao(botao,caminho){
+  const aviso=el('diagnostico'), chave=el('chave').value;
+  if(!chave){aviso.textContent='Informe a chave do painel.';return;}
+  if(caminho==='canal-teste' && !confirm('Enviar agora uma foto fictícia sem link ao canal privado de teste?'))return;
+  botao.disabled=true;
+  try{
+    const r=await fetch('/api/'+caminho,{method:'POST',headers:{Authorization:'Bearer '+chave,'X-Radar-Teste':'confirmado'}});
+    if(caminho==='conectar' && r.ok){
+      const destino=new URL((await r.json()).url);
+      if(destino.origin==='https://auth.mercadolivre.com.br')location.assign(destino.href);
+    }else aviso.textContent=await r.text();
+  }catch{aviso.textContent='Falha de conexão. Confira o resultado antes de repetir.';}
+  finally{botao.disabled=false;}
+}
+el('oauth').onclick=()=>acao(el('oauth'),'conectar');
+el('canal').onclick=()=>acao(el('canal'),'canal-teste');
+
+let pagina=0, pausada=false;
 async function consultar(evento){
+  const controle=evento.target.id==='pausa';
+  const destino=evento.target.id==='proxima'?pagina+1:evento.target.id==='anterior'?Math.max(0,pagina-1):0;
+  el('pausa').disabled=true;
   evento.preventDefault();
   const form = el('agenda');
   const inserir = evento.type === 'submit';
@@ -66,26 +175,78 @@ async function consultar(evento){
   el('salvar').disabled = true;
   el('aviso').textContent = '';
   try {
+    if(inserir && el('salvar').dataset.real==='sim' && !confirm('Agendar esta oferta para publicação real no Telegram?')) {
+      el('salvar').disabled=false;
+      el('pausa').disabled=false;
+      return;
+    }
     if(inserir) dados.horario = new Date(dados.horario).toISOString();
-    const res = await fetch('/api/ofertas',{
-      method: inserir?'POST':'GET',
+    const res = await fetch(controle?'/api/controle':'/api/ofertas?pagina='+destino,{
+      method: controle||inserir?'POST':'GET',
       headers:{Authorization:'Bearer '+el('chave').value},
-      body: inserir?JSON.stringify(dados):undefined
+      body: controle?JSON.stringify({pausa:!pausada}):inserir?JSON.stringify(dados):undefined
     });
     if(!res.ok) throw Error([400,401,409].includes(res.status)?await res.text():'Fila indisponível');
     const data = await res.json();
-    el('modo').textContent = (data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
+    el('salvar').dataset.real=data.ativo?'sim':'nao';
+    el('salvar').textContent=data.ativo?'Agendar publicação real':'Agendar simulação';
+    pagina=destino;
+    pausada=data.pausada;
+    el('pausa').disabled=false;
+    el('pausa').textContent=pausada?'Retomar fila':'Pausar fila';
+    el('anterior').disabled=!pagina;
+    el('proxima').disabled=(pagina+1)*50>=data.totais.reduce((n,t)=>n+t.total,0);
+    el('modo').textContent = (pausada?'PAUSADA · ':'EM EXECUÇÃO · ')+(data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
       (data.totais.map(t=>t.estado+' '+t.total).join(' · ')||'Fila vazia');
     el('historico').replaceChildren(...data.ofertas.map(o=>{
       const linha = document.createElement('article');
-      linha.textContent = o.titulo+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
+      linha.textContent = (o.foto?'📷 ':'')+o.titulo+(o.real_envio?'':' · simulação')+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
         '\nAtualização '+new Date(o.atualizado).toLocaleString('pt-BR')+' '+(o.erro||'');
+      if(o.preco) linha.append(' · R$ '+(o.preco/100).toFixed(2).replace('.',','));
+      if(o.revisoes) linha.append(' · Revisões: '+o.revisoes);
+      if(o.estado==='revisar' && data.ativo){
+        const revisar=document.createElement('button');
+        revisar.textContent='Corrigir e reagendar';
+        revisar.onclick=()=>{
+          form.reset();
+          for(const nome of ['titulo','link','anuncio','foto'])form.elements[nome].value=o[nome]||'';
+          form.elements.preco.value=o.preco?(o.preco/100).toFixed(2).replace('.',','):'';
+          form.elements.revisao.value=o.id;
+          form.elements.link.readOnly=true;
+          form.elements.preco.focus();
+        };
+        linha.append(revisar);
+      }
+      if(o.estado==='agendada'){
+        const cancelar=document.createElement('button');
+        cancelar.textContent='Cancelar agendamento';
+        cancelar.onclick=async()=>{
+          if(!confirm('Cancelar este agendamento? O link continuará no histórico.'))return;
+          try{
+            const r=await fetch('/api/cancelar',{method:'POST',headers:{Authorization:'Bearer '+el('chave').value},body:JSON.stringify({id:o.id})});
+            if(!r.ok)throw Error();
+            el('atualizar').click();
+          }catch{el('aviso').textContent='Não foi possível cancelar. Atualize a fila.';}
+        };
+        linha.append(cancelar);
+      }
       return linha;
     }));
     if(inserir) form.reset();
     el('salvar').disabled = false;
   } catch(e){ el('aviso').textContent = e.message; el('salvar').disabled = true; }
 }
+for(const id of ['anterior','proxima','pausa']) el(id).onclick=consultar;
+el('chave').oninput=()=>{
+  for(const id of ['salvar','pausa','anterior','proxima']) el(id).disabled=true;
+  el('agenda').reset();
+  el('historico').replaceChildren();
+  el('modo').textContent='Atualize para consultar o modo.';
+};
+el('agenda').onreset=()=>{
+  el('agenda').elements.link.readOnly=false;
+  el('agenda').elements.revisao.value='';
+};
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
 async function copiar(){
@@ -96,6 +257,232 @@ alert('Link copiado!');
 prompt('Copie o link:','https://meli.la/15EmBsR');
 }
 }
+</script>
+<script type="module">
+import { selecionar, fotoValida, proximaJanela } from '/mercado.js';
+const campo = id=>document.getElementById(id);
+const moeda = n=>n==null?'':n.toFixed(2).replace('.',',');
+function mostrarFonte(dados){
+  const lista=campo('candidatos');
+  lista.replaceChildren();
+  if(!dados.demo) campo('categoria').value=dados.categoria;
+  campo('estadoFonte').textContent=dados.demo?'Demonstração local · dados fictícios':
+    [!dados.categoria?'Busca desligada':dados.categoria,
+     !dados.configurada?'Autorização da API pendente':null,
+     dados.pausada?'Fila pausada':null,dados.buscando?'Buscando':dados.erro,
+     dados.sucesso?'Última coleta em '+new Date(dados.sucesso).toLocaleString('pt-BR'):null,
+     dados.falhas?dados.falhas+' itens sem detalhes':null,
+     dados.itens?.length===0?'Nenhum produto disponível':null].filter(Boolean).join(' · ');
+  for(const item of dados.itens||[]){
+    const bloco=document.createElement('article');
+    bloco.textContent=(item.posicao?'#'+item.posicao+' · ':'')+item.nome+'\n'+item.id+' · '+
+      (item.preco?'R$ '+moeda(item.preco):'Verifique o preço na loja');
+    const usar=document.createElement('button');
+    usar.textContent='Preparar com meu link';
+    usar.onclick=()=>{
+      const entrada=campo('share');
+      if(entrada.value.trim() && !confirm('Substituir os dados do formulário individual?')) return;
+      entrada.value='';
+      entrada.oninput();
+      campo('produto').value=item.nome;
+      campo('antes').value=moeda(item.anterior);
+      campo('agora').value=moeda(item.preco);
+      campo('foto').value=item.foto||'';
+      entrada.dataset.candidato='1';
+      entrada.dataset.anuncio=item.tipo==='ITEM'?item.id:'';
+      campo('identificado').textContent='Cole o link de afiliado deste produto e confira os valores.';
+      entrada.closest('details').open=true;
+      entrada.focus();
+    };
+    bloco.append(usar);
+    lista.append(bloco);
+  }
+}
+campo('amostra').onclick=()=>mostrarFonte({demo:true,itens:[{id:'DEMO',nome:'Fone fictício',posicao:1,preco:139.90,anterior:199.90}]});
+async function fonte(categoria){
+  const aviso=campo('estadoFonte'), chave=campo('chave').value;
+  if(!chave){aviso.textContent='Informe a chave do painel deste ambiente em Conexões.';return;}
+  const botoes=['buscar','verFonte','desligar'].map(campo);
+  botoes.forEach(b=>b.disabled=true);
+  aviso.textContent='Consultando…';
+  try{
+    const r=await fetch('/api/catalogo',{method:categoria===undefined?'GET':'POST',
+      headers:{Authorization:'Bearer '+chave,'Content-Type':'application/json'},
+      body:categoria===undefined?undefined:JSON.stringify({categoria})});
+    if(!r.ok)throw Error([400,401,409,429].includes(r.status)?await r.text():'Catálogo indisponível');
+    const dados=await r.json();
+    if(chave===campo('chave').value)mostrarFonte(dados);
+  }catch(e){aviso.textContent=e.message;}
+  finally{botoes.forEach(b=>b.disabled=false);}
+}
+campo('buscar').onclick=()=>{
+  const cat=campo('categoria').value.trim().toUpperCase();
+  if(!cat){campo('estadoFonte').textContent='Informe o identificador da categoria.';return;}
+  fonte(cat);
+};
+campo('verFonte').onclick=()=>fonte();
+campo('desligar').onclick=()=>{if(confirm('Desligar a busca e limpar as sugestões salvas?')) fonte('');};
+campo('chave').addEventListener('input',()=>{
+  campo('candidatos').replaceChildren();
+  campo('estadoFonte').textContent='';
+});
+import {extrairOferta,importarMensagens,preparar} from '/mercado.js';
+let linha='';
+function resetar(){
+  linha='';
+  campo('rascunho').textContent=campo('ganho').textContent='';
+  campo('individual').hidden=true;
+  campo('incluir').hidden=true;
+}
+for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).oninput=resetar;
+campo('share').oninput=()=>{
+  resetar();
+  const texto=campo('share').value;
+  if(campo("share").dataset.candidato && !texto.trim()) delete campo("share").dataset.candidato;
+  if(!campo("share").dataset.candidato) delete campo("share").dataset.anuncio;
+  if(campo("share").dataset.candidato){
+    try{campo("identificado").textContent=extrairOferta(texto).link+" · Confira se corresponde ao produto.";}
+    catch{campo("identificado").textContent="Confira o link de afiliado.";}
+    return;
+  }
+  for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).value='';
+  try {
+    if(/^[-]{3,}\s*$/m.test(texto)){
+      campo('identificado').textContent='Use “Ler lote de mensagens” para analisar vários produtos.';
+      return;
+    }
+    const dados=extrairOferta(texto);
+    const {link,codigo}=dados;
+    for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).value=dados[id];
+    campo('identificado').textContent=[codigo,link].filter(Boolean).join(' · ')+
+      (dados.produto && dados.agora && dados.antes?' · Confira os dados lidos.':' · Complete os campos ausentes.');
+  } catch(e){ campo('identificado').textContent=texto.trim()?e.message:''; }
+};
+campo('exemplo').onclick=()=>{
+  if(campo('share').value.trim() && !confirm('Substituir a mensagem atual pelo exemplo fictício?')) return;
+  delete campo("share").dataset.candidato;
+  campo('share').value='Produto: Fone de exemplo\nDe R$ 199,90 por R$ 139,90\nNota: 4,8\nComissão: 9%\nhttps://meli.la/ExemploFicticio';
+  campo('share').oninput();
+  campo('preparar').click();
+};
+campo('arquivo').onchange=async e=>{
+  const arquivo=e.target.files[0];
+  if(!arquivo) return;
+  e.target.value='';
+  try {
+    if(arquivo.size>45000) throw Error('Use arquivo de até 45 KB.');
+    const texto=await arquivo.text();
+    if(campo('share').value.trim() && !confirm('Substituir a mensagem atual pelo conteúdo do arquivo?')) return;
+    delete campo("share").dataset.candidato;
+    campo('share').value=texto;
+    campo('share').oninput();
+  }catch(e){campo('identificado').textContent=e.message;}
+};
+campo('extrair').onclick=()=>{
+  const lote=campo('lote'), aviso=campo('identificado');
+  if(lote.disabled) return;
+  try {
+    const {linhas,avisos}=importarMensagens(campo('share').value);
+    const existentes=lote.value.trim()?lote.value.trim().split('\n'):[];
+    const links=new Set(existentes.map(l=>l.split('|')[3]?.trim()));
+    const novas=linhas.filter(l=>!links.has(l.split('|')[3].trim()));
+    const resultado=[...existentes,...novas].join('\n');
+    if(existentes.length+novas.length>30 || resultado.length>lote.maxLength)
+      throw Error('O lote ultrapassa o limite. Divida a importação.');
+    if(novas.length){
+      lote.value=resultado;
+      campo('analisar').click();
+    }
+    aviso.textContent=[novas.length+' adicionadas ao lote local · '+(linhas.length-novas.length)+' já presentes.',...avisos].join('\n');
+  }catch(e){aviso.textContent=e.message;}
+};
+campo('preparar').onclick=()=>{
+  resetar();
+  try {
+    const dados=preparar(...['share','produto','antes','agora','taxa'].map(id=>campo(id).value));
+    const foto=campo('foto').value.trim(), nota=campo('nota').value.trim();
+    if(!fotoValida(foto) || (nota && (!/^([0-4]([.,]\d{1,2})?|5([.,]0{1,2})?)$/.test(nota)))) throw Error('Confira nota e imagem de mlstatic.com.');
+    linha=[dados.linha,campo('taxa').value,nota,foto].join(' | ');
+    campo('rascunho').textContent=dados.mensagem;
+    if(foto){
+      const img=document.createElement('img');
+      img.alt='Imagem indisponível. Confira o endereço.';
+      img.referrerPolicy='no-referrer';
+      img.src=foto;
+      campo('rascunho').prepend(img);
+    }
+    campo('ganho').textContent=dados.ganho?'Comissão estimada por venda elegível · '+dados.ganho:'';
+    campo('individual').hidden=false;
+    campo('incluir').hidden=false;
+  }catch(e){campo('rascunho').textContent=e.message;}
+};
+campo('individual').onclick=()=>{
+  const form=campo('agenda');
+  form.reset();
+  form.elements.titulo.value=campo('produto').value;
+  form.elements.link.value=extrairOferta(campo('share').value).link;
+  form.elements.preco.value=campo('agora').value.replace(/^R\$\s*/,'').replaceAll('.','');
+  form.elements.foto.value=campo('foto').value;
+  form.elements.horario.value=campo('inicio').value;
+  form.elements.anuncio.value=campo('share').dataset.anuncio||'';
+  form.scrollIntoView();
+};
+campo('incluir').onclick=()=>{
+  const lote=campo('lote');
+  if (!linha || lote.disabled) return;
+  if(lote.value.trim().split('\n').length>=30){campo('ganho').textContent='Lote cheio.';return;}
+  lote.value=[lote.value.trim(),linha].filter(Boolean).join('\n');
+  limpar();
+  campo('individual').hidden=true;
+  campo('incluir').hidden=true;
+  campo('retorno').textContent='Adicionado ao lote local. Nenhum envio realizado.';
+};
+const inicio=campo('inicio'), enviar=campo('importar');
+const agora = new Date(proximaJanela(Date.now()));
+inicio.value=new Date(+agora-agora.getTimezoneOffset()*60000).toISOString().slice(0,16);
+let itens=[];
+function limpar(){
+  itens=[];
+  enviar.hidden=true;
+  campo('resultado').replaceChildren();
+  campo('retorno').textContent='';
+}
+for(const id of ['lote','minimo','inicio','notaMin','taxaMin']) campo(id).oninput=limpar;
+campo('analisar').onclick=()=>{
+  limpar();
+  try {
+    const dados=selecionar(campo('lote').value,campo('minimo').valueAsNumber,Date.parse(inicio.value),{
+      nota:campo('notaMin').valueAsNumber,taxa:campo('taxaMin').valueAsNumber
+    });
+    itens=dados.itens;
+    for(const texto of [...itens.map(o=>o.titulo+(o.estrelas?' · ★ '+o.estrelas:'')+(o.comissao?' · '+o.comissao+'% de comissão':'')+'\n'+new Date(o.horario).toLocaleString('pt-BR')+' · '+o.link), ...dados.avisos]){
+      const linha=document.createElement('article');
+      linha.textContent=texto;
+      campo('resultado').append(linha);
+    }
+    enviar.hidden=!itens.length;
+  } catch(e){campo('retorno').textContent=e.message;}
+};
+enviar.onclick=async()=>{
+  const chave=campo('chave').value;
+  const retorno=campo('retorno');
+  if(!chave){retorno.textContent='Preencha a chave do painel em Conexões.';return;}
+  let ok=0, repetidos=0;
+  const resumo=()=>ok+' agendadas em simulação · '+repetidos+' repetidas.';
+  const controles=[enviar,...['lote','minimo','inicio','notaMin','taxaMin','analisar'].map(campo)];
+  controles.forEach(c=>c.disabled=true);
+  try {
+    for(const item of itens){
+      const r=await fetch('/api/mercado-simulacao',{method:'POST',headers:{Authorization:'Bearer '+chave,'Content-Type':'application/json'},body:JSON.stringify(item)});
+      if(r.status===409) repetidos++;
+      else if(r.ok) ok++;
+      else throw Error(r.status===401?'Confira a chave do painel.':'Falha no agendamento.');
+      retorno.textContent=resumo();
+    }
+    enviar.hidden=true;
+  }catch(e){retorno.textContent=resumo()+' Lote interrompido. '+e.message;}
+  finally{controles.forEach(c=>c.disabled=false);if(ok) campo('atualizar').click();}
+};
 </script>
 </body>
 </html>
