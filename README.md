@@ -1,4 +1,4 @@
-# Radar Afiliados 1.2.1
+# Radar Afiliados 1.2.2
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -9,3 +9,7 @@ O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano 
 Informe manualmente o link completo gerado pelo programa de afiliados. Não há coleta de ofertas nem validação de comissão. Cada URL HTTPS normalizada é cadastrada uma única vez. Ofertas simuladas, canceladas ou com falha confirmada podem ser reagendadas pelo histórico; ofertas publicadas ou incertas permanecem bloqueadas contra duplicação. Ofertas pendentes podem ser canceladas. O painel exige confirmação explícita quando estiver em modo real e o servidor rejeita mudança de modo entre consulta e cadastro. URLs diferentes do mesmo produto são distintas. O catálogo original não entra na fila automaticamente.
 
 O cron processa uma oferta vencida por execução. Erros 429 permitem até três tentativas respeitando a espera do Telegram. Outros erros 4xx encerram o envio. Em caso de resultado incerto, confira o canal e o histórico antes de qualquer intervenção. Não há repetição automática nesses casos.
+
+## Diagnóstico real único
+
+A versão 1.2.2 envia uma única mensagem de diagnóstico no canal configurado na próxima execução do cron, mesmo com PUBLICAR=false. A reserva é persistente e não há repetição automática, inclusive se o resultado for incerto. Consulte /api/teste-real-status para distinguir pendente, iniciado, enviado, falhou e incerta. Nenhuma oferta será ativada por este teste.

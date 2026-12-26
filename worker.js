@@ -1,5 +1,7 @@
-const VERSION = "1.2.1";
+const VERSION = "1.2.2";
 const CHAT_ID = "-1005761750533";
+// Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
+const TESTE_REAL_ID = "validacao-2026-12-26";
 
 async function testarTelegram(env) {
   if (!env.TELEGRAM_BOT_TOKEN) {
@@ -75,6 +77,35 @@ export class Fila {
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
       erro TEXT, atualizado INTEGER, real_envio INTEGER)`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS diagnosticos(id TEXT PRIMARY KEY, estado TEXT, atualizado INTEGER)");
+  }
+
+  statusTesteReal() {
+    const row = this.sql.exec("SELECT estado,atualizado FROM diagnosticos WHERE id=?", TESTE_REAL_ID).toArray()[0];
+    const estado = row?.estado === 'iniciado' && Date.now()-row.atualizado > 60000 ? 'incerta' : (row?.estado || 'pendente');
+    return Response.json({versao:VERSION, testeReal:estado, horario:row ? new Date(row.atualizado).toISOString() : null},{headers:{'Cache-Control':'no-store'}});
+  }
+
+  async testeRealUmaVez() {
+    // Não altera a fila nem liga a publicidade automática. A reserva persistente
+    // precede a chamada externa; falhas incertas nunca são reenviadas.
+    if (!this.env.TELEGRAM_BOT_TOKEN || !chaveAdmin(this.env)) return false;
+    const item = this.sql.exec("INSERT INTO diagnosticos(id,estado,atualizado) VALUES(?,'iniciado',?) ON CONFLICT(id) DO NOTHING RETURNING id", TESTE_REAL_ID, Date.now()).toArray()[0];
+    if (!item) return false;
+    let estado = 'incerta';
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({chat_id:CHAT_ID,text:'✅ Radar Afiliados — teste real de envio. Esta é uma mensagem de diagnóstico, não uma oferta. Nenhuma compra necessária.'}),
+        signal:AbortSignal.timeout(12000)
+      });
+      const data = await res.json();
+      if (res.ok && data.ok === true && data.result?.message_id) estado = 'enviado';
+      else if (data.ok === false && res.status >= 400 && res.status < 500) estado = 'falhou';
+    } catch { /* Não repetir um envio de resultado incerto. */ }
+    this.sql.exec("UPDATE diagnosticos SET estado=?,atualizado=? WHERE id=?", estado, Date.now(), TESTE_REAL_ID);
+    return true;
+
   }
 
   async processar() {
@@ -113,8 +144,10 @@ export class Fila {
   }
 
   async fetch(request) {
-    if (new URL(request.url).pathname === '/cron') {
-      await this.processar();
+    const caminho = new URL(request.url).pathname;
+    if (caminho === '/teste-real-status') return this.statusTesteReal();
+    if (caminho === '/cron') {
+      if (!(await this.testeRealUmaVez())) await this.processar();
       return new Response(null,{status:204});
     }
     if (request.method === 'POST') {
@@ -166,6 +199,11 @@ export default {
       robo:'Radar Afiliados', versao:VERSION, servidor:'online',
       modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env)
     });
+    if (path === '/api/teste-real-status') {
+      if (request.method !== 'GET') return new Response(null,{status:405});
+      try { return await fila(env).fetch(new Request('https://interno/teste-real-status')); }
+      catch { return new Response('Fila indisponível.',{status:503}); }
+    }
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
     if (path === '/api/ofertas') {
       if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))

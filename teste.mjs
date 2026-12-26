@@ -98,3 +98,21 @@ assert.equal(concorrentes,1);
 liberar();
 await envio;
 console.log('OK exclusão de envios concorrentes');
+
+delete env.PUBLICAR;
+let enviadosTeste = 0;
+globalThis.fetch = async (_,opts)=>{
+  enviadosTeste++;
+  const body = JSON.parse(opts.body);
+  assert.match(body.text,/teste real de envio/);
+  assert.equal(body.chat_id,'-1005761750533');
+  return Response.json({ok:true,result:{message_id:3}});
+};
+assert.equal((await (await fila.statusTesteReal()).json()).testeReal,'pendente');
+await Promise.all([fila.testeRealUmaVez(),fila.testeRealUmaVez()]);
+assert.equal(enviadosTeste,1);
+assert.equal((await (await fila.statusTesteReal()).json()).testeReal,'enviado');
+await fila.testeRealUmaVez();
+assert.equal(enviadosTeste,1);
+assert.equal((await (await worker.fetch(new Request('https://local/api/status'),env)).json()).divulgacaoAutomatica,false);
+console.log('OK diagnóstico único sem ativar publicidade');
