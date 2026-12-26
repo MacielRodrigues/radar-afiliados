@@ -17,6 +17,7 @@ button{background:#2563eb;color:white;border:0;border-radius:10px;padding:14px;w
 .valor{color:#4ade80;font-size:28px;font-weight:bold}
 textarea{resize:vertical;width:100%;font:inherit}input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
 summary{cursor:pointer;padding:12px 0;color:#93c5fd}#identificado{overflow-wrap:anywhere}#ganho{color:#86efac}
+img{max-width:100%;max-height:250px;display:block;margin:12px auto;border-radius:12px}button{margin:5px 0}button:disabled{cursor:default}.par{display:grid;grid-template-columns:1fr 1fr;gap:10px}.par>*{min-width:0}#pausa{background:#0f766e}#modo{line-height:1.6}p{line-height:1.45}
 </style>
 </head>
 <body>
@@ -26,7 +27,7 @@ summary{cursor:pointer;padding:12px 0;color:#93c5fd}#identificado{overflow-wrap:
 </header>
 <main>
 <section class="card">
-<small>VERSÃO 1.3.0 · SIMULAÇÃO</small>
+<small>VERSÃO 1.4.0 · SIMULAÇÃO</small>
 <h2>Ofertas do Mercado Livre</h2>
 <details open>
 <summary>Colar mensagem do aplicativo</summary>
@@ -36,15 +37,20 @@ summary{cursor:pointer;padding:12px 0;color:#93c5fd}#identificado{overflow-wrap:
 <label>Preço anterior (R$)<input id="antes" inputmode="decimal"></label>
 <label>Preço atual (R$)<input id="agora" inputmode="decimal"></label>
 <label>Comissão em % (opcional)<input id="taxa" inputmode="decimal"></label>
+<label>Nota do produto (0 a 5)<input id="nota" inputmode="decimal"></label>
+<label>Imagem opcional (HTTPS de mlstatic.com)<input id="foto" type="url"></label>
 <button id="preparar">Ver rascunho</button>
 <article id="rascunho" aria-live="polite"></article>
 <p id="ganho"></p>
 <button hidden id="incluir">Adicionar ao lote local</button>
 </details>
 <p>Cole uma oferta por linha, com os campos separados por |. Use links curtos gerados na sua conta. Confira preços e comissão no Mercado Livre.</p>
-<label>Produto | preço anterior | preço atual | link
-<textarea id="lote" rows="4" maxlength="15000" placeholder="Fone | 199,90 | 149,90 | https://meli.la/…"></textarea></label>
-<label>Desconto mínimo (%)<input id="minimo" type="number" min="0" max="99" value="10"></label>
+<label>Produto | preço anterior | preço atual | link | comissão (%) | nota | imagem opcional
+<textarea id="lote" rows="4" maxlength="15000" placeholder="Fone | 199,90 | 149,90 | https://meli.la/… | 9 | 4,8"></textarea></label>
+<label>Desconto mínimo (%)<input id="minimo" type="number" min="0" max="99" value="20"></label>
+<div class="par"><label>Nota mínima<input id="notaMin" type="number" min="0" max="5" step=".1" value="4.5"></label>
+<label>Comissão mín. (%)<input id="taxaMin" type="number" min="0" max="100" value="5"></label></div>
+<small>Use zero para aceitar dados ausentes. Prioridade por desconto, depois ganho estimado e nota. Horários previstos das 7h às 22h30 de Brasília, sujeitos à fila.</small>
 <label>Início da simulação (hora local)<input id="inicio" type="datetime-local"></label>
 <button id="analisar">Calcular descontos e ordenar</button>
 <div id="resultado" aria-live="polite"></div>
@@ -54,19 +60,22 @@ summary{cursor:pointer;padding:12px 0;color:#93c5fd}#identificado{overflow-wrap:
 </section>
 <section class="card">
 <h2>Fila de divulgação</h2>
-<p>Uma oferta a cada 15 minutos. Simulações ficam no histórico e não serão enviadas.</p>
+<p>Uma oferta a cada 30 minutos, das 7h às 22h30 (Brasília), até 32 por dia. Simulações ficam no histórico e não serão enviadas.</p>
 <label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
+<button disabled id="pausa">Controle da fila</button>
 <form id="agenda">
 <label>Oferta e preço<input name="titulo" maxlength="240" required></label>
 <label>Link de afiliado HTTPS<input name="link" type="url" required></label>
+<label>Imagem opcional de mlstatic.com<input name="foto" type="url"></label>
 <label>Data e hora local<input name="horario" type="datetime-local" required></label>
 <button id="salvar" disabled>Agendar</button>
 </form>
 <p id="aviso" role="alert"></p>
-<h3>Últimas 50 atualizações</h3>
+<h3>Histórico de ofertas</h3>
 <div id="historico"></div>
+<div class="par"><button disabled id="anterior">Mais recentes</button><button disabled id="proxima">Mais antigas</button></div>
 </section>
 <div class="card">
 <h2>Catálogo original</h2>
@@ -86,7 +95,11 @@ summary{cursor:pointer;padding:12px 0;color:#93c5fd}#identificado{overflow-wrap:
 </main>
 <script>
 const el = id => document.getElementById(id);
+let pagina=0, pausada=false;
 async function consultar(evento){
+  const controle=evento.target.id==='pausa';
+  const destino=evento.target.id==='proxima'?pagina+1:evento.target.id==='anterior'?Math.max(0,pagina-1):0;
+  el('pausa').disabled=true;
   evento.preventDefault();
   const form = el('agenda');
   const inserir = evento.type === 'submit';
@@ -95,18 +108,24 @@ async function consultar(evento){
   el('aviso').textContent = '';
   try {
     if(inserir) dados.horario = new Date(dados.horario).toISOString();
-    const res = await fetch('/api/ofertas',{
-      method: inserir?'POST':'GET',
+    const res = await fetch(controle?'/api/controle':'/api/ofertas?pagina='+destino,{
+      method: controle||inserir?'POST':'GET',
       headers:{Authorization:'Bearer '+el('chave').value},
-      body: inserir?JSON.stringify(dados):undefined
+      body: controle?JSON.stringify({pausa:!pausada}):inserir?JSON.stringify(dados):undefined
     });
     if(!res.ok) throw Error([400,401,409].includes(res.status)?await res.text():'Fila indisponível');
     const data = await res.json();
-    el('modo').textContent = (data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
+    pagina=destino;
+    pausada=data.pausada;
+    el('pausa').disabled=false;
+    el('pausa').textContent=pausada?'Retomar fila':'Pausar fila';
+    el('anterior').disabled=!pagina;
+    el('proxima').disabled=(pagina+1)*50>=data.totais.reduce((n,t)=>n+t.total,0);
+    el('modo').textContent = (pausada?'PAUSADA · ':'EM EXECUÇÃO · ')+(data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
       (data.totais.map(t=>t.estado+' '+t.total).join(' · ')||'Fila vazia');
     el('historico').replaceChildren(...data.ofertas.map(o=>{
       const linha = document.createElement('article');
-      linha.textContent = o.titulo+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
+      linha.textContent = (o.foto?'📷 ':'')+o.titulo+(o.real_envio?'':' · simulação')+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
         '\nAtualização '+new Date(o.atualizado).toLocaleString('pt-BR')+' '+(o.erro||'');
       return linha;
     }));
@@ -114,6 +133,12 @@ async function consultar(evento){
     el('salvar').disabled = false;
   } catch(e){ el('aviso').textContent = e.message; el('salvar').disabled = true; }
 }
+for(const id of ['anterior','proxima','pausa']) el(id).onclick=consultar;
+el('chave').oninput=()=>{
+  for(const id of ['salvar','pausa','anterior','proxima']) el(id).disabled=true;
+  el('historico').replaceChildren();
+  el('modo').textContent='Atualize para consultar o modo.';
+};
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
 async function copiar(){
@@ -126,7 +151,7 @@ prompt('Copie o link:','https://meli.la/15EmBsR');
 }
 </script>
 <script type="module">
-import { selecionar } from '/mercado.js';
+import { selecionar, fotoValida, proximaJanela } from '/mercado.js';
 const campo = id=>document.getElementById(id);
 import {lerCompartilhamento,preparar} from '/mercado.js';
 let linha='';
@@ -135,11 +160,11 @@ function resetar(){
   campo('rascunho').textContent=campo('ganho').textContent='';
   campo('incluir').hidden=true;
 }
-for(const id of ['produto','antes','agora','taxa']) campo(id).oninput=resetar;
+for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).oninput=resetar;
 campo('share').oninput=()=>{
   resetar();
   const texto=campo('share').value;
-  for(const id of ['produto','antes','agora','taxa']) campo(id).value='';
+  for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).value='';
   try {
     const {link,codigo}=lerCompartilhamento(texto);
     campo('identificado').textContent=[codigo,link].filter(Boolean).join(' · ');
@@ -149,8 +174,17 @@ campo('preparar').onclick=()=>{
   resetar();
   try {
     const dados=preparar(...['share','produto','antes','agora','taxa'].map(id=>campo(id).value));
-    linha=dados.linha;
+    const foto=campo('foto').value.trim(), nota=campo('nota').value.trim();
+    if(!fotoValida(foto) || (nota && (!/^([0-4]([.,]\d{1,2})?|5([.,]0{1,2})?)$/.test(nota)))) throw Error('Confira nota e imagem de mlstatic.com.');
+    linha=[dados.linha,campo('taxa').value,nota,foto].join(' | ');
     campo('rascunho').textContent=dados.mensagem;
+    if(foto){
+      const img=document.createElement('img');
+      img.alt='Imagem indisponível. Confira o endereço.';
+      img.referrerPolicy='no-referrer';
+      img.src=foto;
+      campo('rascunho').prepend(img);
+    }
     campo('ganho').textContent=dados.ganho?'Comissão estimada por venda elegível · '+dados.ganho:'';
     campo('incluir').hidden=false;
   }catch(e){campo('rascunho').textContent=e.message;}
@@ -165,7 +199,7 @@ campo('incluir').onclick=()=>{
   campo('retorno').textContent='Adicionado ao lote local. Nenhum envio realizado.';
 };
 const inicio=campo('inicio'), enviar=campo('importar');
-const agora = new Date(Math.ceil(Date.now()/900000)*900000);
+const agora = new Date(proximaJanela(Date.now()));
 inicio.value=new Date(+agora-agora.getTimezoneOffset()*60000).toISOString().slice(0,16);
 let itens=[];
 function limpar(){
@@ -174,13 +208,15 @@ function limpar(){
   campo('resultado').replaceChildren();
   campo('retorno').textContent='';
 }
-for(const id of ['lote','minimo','inicio']) campo(id).oninput=limpar;
+for(const id of ['lote','minimo','inicio','notaMin','taxaMin']) campo(id).oninput=limpar;
 campo('analisar').onclick=()=>{
   limpar();
   try {
-    const dados=selecionar(campo('lote').value,campo('minimo').valueAsNumber,Date.parse(inicio.value));
+    const dados=selecionar(campo('lote').value,campo('minimo').valueAsNumber,Date.parse(inicio.value),{
+      nota:campo('notaMin').valueAsNumber,taxa:campo('taxaMin').valueAsNumber
+    });
     itens=dados.itens;
-    for(const texto of [...itens.map(o=>o.titulo+'\n'+new Date(o.horario).toLocaleString('pt-BR')+' · '+o.link), ...dados.avisos]){
+    for(const texto of [...itens.map(o=>o.titulo+(o.estrelas?' · ★ '+o.estrelas:'')+(o.comissao?' · '+o.comissao+'% de comissão':'')+'\n'+new Date(o.horario).toLocaleString('pt-BR')+' · '+o.link), ...dados.avisos]){
       const linha=document.createElement('article');
       linha.textContent=texto;
       campo('resultado').append(linha);
@@ -194,7 +230,7 @@ enviar.onclick=async()=>{
   if(!chave){retorno.textContent='Preencha a chave do painel na seção abaixo.';return;}
   let ok=0, repetidos=0;
   const resumo=()=>ok+' agendadas em simulação · '+repetidos+' repetidas.';
-  const controles=[enviar,...['lote','minimo','inicio','analisar'].map(campo)];
+  const controles=[enviar,...['lote','minimo','inicio','notaMin','taxaMin','analisar'].map(campo)];
   controles.forEach(c=>c.disabled=true);
   try {
     for(const item of itens){

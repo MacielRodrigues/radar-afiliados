@@ -1,3 +1,4 @@
+let tempo=Date.parse('2026-12-26T10:00:00Z'); Date.now=()=>tempo; const avancar=()=>tempo+=1800000;
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import worker,{Fila} from './worker.js';
@@ -18,6 +19,7 @@ globalThis.fetch=async (_,opts)=>{
   chamadas++;
   assert.match(JSON.parse(opts.body).text,/aff=123/);
   if(status===0) throw Error();
+  if(status===429) return Response.json({ok:false,parameters:{retry_after:86400}},{status});
   return Response.json(status===200?{ok:true,result:{message_id:1}}:{ok:false},{status});
 };
 const link='https://example.invalid/?aff=123';
@@ -26,19 +28,24 @@ assert.equal((await api('http://example.invalid')).status,400);
 assert.equal((await api(link)).status,200);
 assert.equal((await api(link)).status,409);
 await fila.processar();
+avancar();
 await api(link+'b','teste',Date.now()+86400000);
 await api(link+"pendente");
 env.PUBLICAR='true';
 await fila.processar();
+avancar();
 assert.equal(chamadas,0);
 await api(link+'c');
 await Promise.all([fila.processar(),fila.processar()]);
 assert.equal(chamadas,1);
+avancar();
 for(status of [429,403,0]){
   await api(link+status);
   await fila.processar();
+  avancar();
 }
 await fila.processar();
+avancar();
 assert.equal(chamadas,4);
 const dados=await (await api()).json();
 assert.deepEqual(dados.ofertas.map(x=>x.estado).sort(),['agendada','agendada','falhou','incerta','publicada','simulada','simulada']);
@@ -70,7 +77,7 @@ const lote = selecionar([
  'E | 100 | -1 | https://meli.la/testE'
 ].join('\n'),10,0);
 assert.deepEqual(lote.itens.map(o=>o.desconto),[50,10]);
-assert.equal(Date.parse(lote.itens[1].horario),900000);
+assert.equal(Date.parse(lote.itens[1].horario),1800000);
 assert.equal(lote.avisos.length,4);
 assert.equal(linkML('https://meli.la@invalid.test/x'),false);
 env.PUBLICAR='true';
@@ -82,6 +89,7 @@ assert.equal((await simular({...lote.itens[0],link:'https://example.invalid/x'})
 assert.equal((await simular(lote.itens[0])).status,200);
 assert.equal((await simular(lote.itens[0])).status,409);
 await fila.processar();
+avancar();
 assert.equal(chamadas,anterior);
 assert.equal((await (await api()).json()).ofertas.find(o=>o.titulo===lote.itens[0].titulo).estado,'simulada');
 console.log('OK lote Mercado Livre sem envio');
@@ -95,3 +103,61 @@ assert.ok(rascunho.linha.endsWith('https://meli.la/AbC123'));
 assert.throws(()=>lerCompartilhamento(texto+' https://example.invalid'));
 assert.throws(()=>preparar(texto,'Item','50','30','101'));
 assert.throws(()=>lerCompartilhamento('https://meli.la.evil.invalid/AbC'));
+
+import { proximaJanela } from './public/mercado.js';
+const fim=Date.parse('2026-12-27T01:30Z');
+assert.equal(proximaJanela(fim),fim);
+assert.equal(proximaJanela(fim+1),Date.parse('2026-12-27T10:00Z'));
+const candidatos=selecionar([
+ 'A | 100 | 80 | https://meli.la/a | 5 | 4,5',
+ 'B | 100 | 80 | https://meli.la/b | 8 | 4,8',
+ 'C | 100 | 50 | https://meli.la/c | 4 | 4,9',
+ 'D | 100 | 50 | https://meli.la/d | 8 | 4,4'
+].join('\n'),20,fim,{nota:4.5,taxa:5});
+assert.deepEqual(candidatos.itens.map(i=>i.comissao),[8,5]);
+assert.equal(Date.parse(candidatos.itens[1].horario),proximaJanela(fim+1));
+const controle=(pausa,key='teste')=>worker.fetch(new Request('https://local/api/controle',{
+ method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify({pausa})
+}),env);
+assert.equal((await controle(true,'x')).status,401);
+assert.equal((await controle(true)).status,200);
+assert.equal(new Fila({storage:{sql}},env).controle().pausa,1);
+const foto='https://http2.mlstatic.com/exemplo.jpg';
+const adicionarFoto=img=>worker.fetch(new Request('https://local/api/ofertas',{
+ method:'POST',headers:{Authorization:'Bearer teste'},
+ body:JSON.stringify({titulo:'Teste',link:link+'foto',foto:img,horario:'1970-01-01'})
+}),env);
+assert.equal((await adicionarFoto(foto.replace('.com/','.com.invalid/'))).status,400);
+assert.equal((await adicionarFoto(foto)).status,200);
+await fila.processar();
+assert.equal(chamadas,anterior);
+await controle(false);
+let fotoEnviada;
+globalThis.fetch=async (url,opts)=>{
+  chamadas++;
+  fotoEnviada=[url.endsWith('/sendPhoto'),JSON.parse(opts.body).photo,JSON.parse(opts.body).caption];
+  return Response.json({ok:true,result:{message_id:2}});
+};
+tempo=Date.parse('2026-12-27T02:00Z');
+await fila.processar();
+assert.equal(chamadas,anterior);
+tempo=Date.parse('2026-12-27T10:00Z');
+await Promise.all([fila.processar(),fila.processar()]);
+assert.equal(chamadas,anterior+1);
+assert.deepEqual(fotoEnviada.slice(0,2),[true,foto]);
+assert.ok(fotoEnviada[2].includes('Link de afiliado'));
+console.log('OK seleção, pausa persistente, horário, concorrência e foto simulada');
+
+const legado=new DatabaseSync(':memory:');
+legado.exec("CREATE TABLE ofertas(id INTEGER PRIMARY KEY,titulo TEXT,link TEXT UNIQUE,horario INTEGER,estado TEXT,tentativas INTEGER,erro TEXT,atualizado INTEGER,real_envio INTEGER)");
+const inserir=legado.prepare("INSERT INTO ofertas(titulo,estado,atualizado) VALUES(?,'simulada',?)");
+for(let i=0;i<51;i++) inserir.run(String(i),i);
+const antiga=new Fila({storage:{sql:{exec(query,...args){
+  const rows=legado.prepare(query).all(...args);
+  return {toArray:()=>rows};
+}}}},env);
+const pagina=await (await antiga.fetch(new Request('https://local/api/ofertas?pagina=1'))).json();
+assert.equal(pagina.ofertas.length,1);
+assert.equal(pagina.ofertas[0].titulo,'0');
+assert.equal(pagina.ofertas[0].foto,'');
+console.log('OK migração e histórico de 51 registros');

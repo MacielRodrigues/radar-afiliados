@@ -1,5 +1,5 @@
-import { linkML } from "./public/mercado.js";
-const VERSION = "1.3.0";
+import { linkML, fotoValida, intervalo, proximaJanela } from "./public/mercado.js";
+const VERSION = "1.4.0";
 const CHAT_ID = "-1005761750533";
 
 async function testarTelegram(env) {
@@ -63,7 +63,9 @@ function oferta(body) {
   if (!titulo || titulo.length > 240 || /[\r\n]/.test(titulo) ||
       url.protocol !== "https:" || url.username || url.password ||
       url.href.length > 1500 || !Number.isFinite(horario)) throw Error();
-  return [titulo, url.href, horario];
+  const foto=body.foto || '';
+  if (typeof foto !== 'string' || !fotoValida(foto) || (foto && titulo.length+url.href.length>950)) throw Error();
+  return [titulo, url.href, horario, foto];
 }
 
 export class Fila {
@@ -74,25 +76,37 @@ export class Fila {
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
       erro TEXT, atualizado INTEGER, real_envio INTEGER)`);
+    if (!this.sql.exec('PRAGMA table_info(ofertas)').toArray().some(c=>c.name==='foto'))
+      this.sql.exec("ALTER TABLE ofertas ADD COLUMN foto TEXT DEFAULT ''");
+    this.sql.exec('CREATE TABLE IF NOT EXISTS controle(id INTEGER PRIMARY KEY, pausa INTEGER, ultimo INTEGER)');
+    this.sql.exec('INSERT OR IGNORE INTO controle VALUES(1,0,-1)');
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
+  }
+
+  controle() {
+    return this.sql.exec('SELECT pausa,ultimo FROM controle WHERE id=1').toArray()[0];
   }
 
   async processar() {
     const now = Date.now();
     const sql = this.sql;
     sql.exec("UPDATE ofertas SET estado='incerta', erro='Envio interrompido' WHERE estado='enviando' AND atualizado < ?", now-300000);
+    const slot = Math.floor(now/intervalo)*intervalo;
+    const {pausa,ultimo} = this.controle();
+    if (pausa || ultimo>=slot || proximaJanela(slot)!==slot) return;
     const publicar = ativo(this.env);
     const item = sql.exec(`UPDATE ofertas SET estado=CASE WHEN real_envio AND ? THEN 'enviando' ELSE 'simulada' END, atualizado=?, tentativas=tentativas+real_envio*?
       WHERE id=(SELECT id FROM ofertas WHERE estado='agendada' AND horario<=?
       ORDER BY horario,id LIMIT 1) RETURNING *`, +publicar, now, +publicar, now).toArray()[0];
     if (!item) return;
+    sql.exec('UPDATE controle SET ultimo=? WHERE id=1',slot);
     const text = item.titulo + "\n\nLink de afiliado • Posso receber comissão\n" + item.link;
     if (item.estado === 'simulada') return;
     let estado = 'incerta', erro = 'Confira o canal antes de reenviar', horario = item.horario;
     try {
-      const res = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      const res = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/${item.foto?'sendPhoto':'sendMessage'}`, {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({chat_id:CHAT_ID, text}), signal:AbortSignal.timeout(12000)
+        body:JSON.stringify(item.foto ? {chat_id:CHAT_ID,photo:item.foto,caption:text} : {chat_id:CHAT_ID,text}), signal:AbortSignal.timeout(12000)
       });
       const data = await res.json();
       if (res.ok && data.ok === true && data.result?.message_id) {
@@ -116,21 +130,27 @@ export class Fila {
       await this.processar();
       return new Response(null,{status:204});
     }
-    if (request.method === 'POST') {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/controle') {
+      if (request.method !== 'POST') return new Response(null,{status:405});
+      const body=await request.json().catch(()=>null);
+      if(typeof body?.pausa !== 'boolean') return new Response('Controle inválido',{status:400});
+      this.sql.exec('UPDATE controle SET pausa=? WHERE id=1', +body.pausa);
+    } else if (request.method === 'POST') {
       let valores;
       const simulacao = new URL(request.url).pathname === "/api/mercado-simulacao";
       try { valores = oferta(await request.json()); }
-      catch { return new Response('Confira título, URL HTTPS e data.',{status:400}); }
+      catch { return new Response('Confira título, URL HTTPS, imagem e data.',{status:400}); }
       if (simulacao && !linkML(valores[1])) return new Response("Link inválido",{status:400});
-      const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio)
-        VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +(!simulacao && ativo(this.env)));
+      const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,foto,atualizado,real_envio)
+        VALUES(?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +(!simulacao && ativo(this.env)));
       if (!result.toArray().length) return new Response('Link já cadastrado.',{status:409});
     }
     const rows = query => this.sql.exec(query).toArray();
     return Response.json({
-      ativo:ativo(this.env),
+      ativo:ativo(this.env), pausada:!!this.controle().pausa,
       totais:rows('SELECT estado,count(*) AS total FROM ofertas GROUP BY estado'),
-      ofertas:rows('SELECT titulo,horario,estado,tentativas,erro,atualizado FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
+      ofertas:this.sql.exec('SELECT titulo,horario,estado,tentativas,erro,atualizado,foto,real_envio FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50 OFFSET ?',Math.max(0,parseInt(url.searchParams.get('pagina'),10)||0)*50).toArray()
     },{headers:{'Cache-Control':'no-store'}});
   }
 }
@@ -145,7 +165,7 @@ export default {
       modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env)
     });
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
-    if (path === "/api/ofertas" || path === "/api/mercado-simulacao") {
+    if (path === "/api/controle" || path === "/api/ofertas" || path === "/api/mercado-simulacao") {
       if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
         return new Response('Acesso negado. Confira a chave do painel.',{status:401});
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
