@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar Divulgação</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f3f6f3;color:#18382a}header{background:#133b2c;color:#fff;padding:24px 20px}header a{color:#b7e8c6;font-size:14px}h1{margin:14px 0 0;font-size:27px}h2{font-size:18px;margin:0 0 14px}main{max-width:960px;margin:auto;padding:20px}section,article{background:#fff;border:1px solid #dfe8df;border-radius:16px;padding:18px;margin-bottom:14px}label{font-size:14px;font-weight:600}input{display:block;padding:12px;width:100%;margin:8px 0;border:1px solid #b8c9be;border-radius:10px;font-size:16px}button{border:0;border-radius:10px;background:#187446;color:white;padding:12px 15px;font-weight:600;font-size:14px;cursor:pointer}button.secondary{background:#edf4ee;color:#19482e}button:disabled{opacity:.5}.buttons{display:flex;gap:8px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px} .stats section{margin:0}.stat{font-size:30px;font-weight:750}.muted{font-size:13px;color:#52695b}article h3{margin:0;font-size:17px}article .badge{font-size:12px;font-weight:650;color:#17673f;background:#e4f4e7;padding:5px 9px;border-radius:20px;display:inline-block;margin-top:8px}article p{white-space:pre-line;line-height:1.5}#aviso{min-height:22px;font-size:14px}#lista{margin-top:18px} @media(max-width:450px){main{padding:14px}.stats{gap:8px}.stats section{padding:12px}}
+</style></head>
+<body><header><a href="/">← Radar Afiliados</a><h1>Radar Divulgação</h1><p>Campanhas e acompanhamento do canal</p></header>
+<main><section><label for="chave">Chave do painel</label><input id="chave" type="password" autocomplete="off"><button id="atualizar">Consultar campanhas</button><p id="aviso" role="status"></p></section>
+<div id="dados" hidden><div class="stats"><section><span class="muted">Acessos registrados</span><div class="stat" id="cliques">0</div></section><section><span class="muted">Destinos autorizados</span><div class="stat" id="destinos">0</div></section></div>
+<section style="margin-top:14px"><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
+<h2>Campanhas</h2><div id="lista"></div></div></main>
+<script>
+const el=id=>document.getElementById(id);
+function elemento(tag,text,classe){const e=document.createElement(tag);e.textContent=text;if(classe)e.className=classe;return e}
+function copiar(value){navigator.clipboard.writeText(value).then(()=>el('aviso').textContent='Copiado.').catch(()=>prompt('Copie:',value))}
+function arte(c,url){
+ const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1080;const g=canvas.getContext('2d');
+ g.fillStyle='#123d2b';g.fillRect(0,0,1080,1080);g.fillStyle='#d5f5a0';g.fillRect(70,88,120,12);
+ g.font='bold 46px system-ui';g.fillText('RADAR OFERTAS BRASIL',70,174);
+ g.fillStyle='#fff';g.font='bold 85px system-ui';g.fillText('Ofertas para',70,360);g.fillText('acompanhar',70,475);g.fillText('em um só lugar.',70,590);
+ g.fillStyle='#d5f5a0';g.fillRect(70,690,940,130);g.fillStyle='#123d2b';g.font='bold 44px system-ui';g.fillText('Entre no nosso canal no Telegram',100,770);
+ g.fillStyle='#fff';g.font='34px system-ui';g.fillText('@radarofertasbrasil277',70,880);
+ g.font='25px system-ui';g.fillText('Link de afiliado • Podemos receber comissão',70,965);
+ const a=document.createElement('a');a.download='radar-'+c.id+'.png';a.href=canvas.toDataURL('image/png');a.click();
+}
+function render(data){
+ el('cliques').textContent=data.cliques;el('destinos').textContent=data.destinosAutorizados;
+ el('modo').textContent=data.automatico?'Ativada para destinos Telegram autorizados.':'Desativada. As campanhas estão prontas para uso manual autorizado.';
+ el('envios').textContent='Divulgações confirmadas: '+(data.envios.find(x=>x.estado==='enviado')?.total||0);
+ el('recomendacao').textContent=data.recomendacao;el('lista').replaceChildren();
+ for(const c of data.campanhas){
+  const url=new URL(c.caminho,location.origin).href, texto=c.chamada+'\n\n'+url+'\n\nPodemos receber comissão por compras elegíveis. Preços e disponibilidade podem mudar.';
+  const a=elemento('article','');a.append(elemento('h3',c.canal+' · '+c.acao),elemento('span',c.cliques+' acesso(s)','badge'),elemento('p',c.publico,'muted'),elemento('p',c.chamada));
+  const b=elemento('div','','buttons');for(const [nome,fn] of [['Copiar texto',()=>copiar(texto)],['Copiar link',()=>copiar(url)],['Baixar arte',()=>arte(c,url)]]){
+    const btn=elemento('button',nome,'secondary');btn.onclick=fn;b.append(btn);
+  }a.append(b);el('lista').append(a);
+ }el('dados').hidden=false;
+}
+el('atualizar').onclick=async()=>{el('atualizar').disabled=true;el('aviso').textContent='Consultando…';try{
+ const r=await fetch('/api/divulgacao',{headers:{Authorization:'Bearer '+el('chave').value},cache:'no-store'});
+ if(!r.ok)throw Error(r.status===401?'Chave inválida.':'Painel indisponível.');
+ render(await r.json());el('aviso').textContent='Atualizado.';
+}catch(e){el('dados').hidden=true;el('aviso').textContent=e.message}finally{el('atualizar').disabled=false}};
+el('chave').oninput=()=>{el('dados').hidden=true;el('lista').replaceChildren()};
+</script></body></html>

@@ -3,7 +3,8 @@ import {selecionarOfertas} from "./selecao.js";
 import {captarShopee} from "./captacao.js";
 import {gerarLinkShopee} from "./links-shopee.js";
 import {FluxoShopee} from "./fluxo-shopee.js";
-const VERSION = "1.3.6";
+import {Divulgacao} from "./divulgacao.js";
+const VERSION = "1.4.0";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -103,6 +104,7 @@ export class Fila {
     this.env = env;
     this.sql = ctx.storage.sql;
     this.fluxoShopee = new FluxoShopee(this.sql,env);
+    this.divulgacao = new Divulgacao(this.sql,env);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ofertas(
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
@@ -204,6 +206,9 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/divulgacao-painel' && request.method==='GET')
+      return Response.json(this.divulgacao.painel(),{headers:{'Cache-Control':'no-store'}});
+    if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method);
     if (caminho === '/shopee-fluxo') {
       if(request.method==='GET')return Response.json(this.fluxoShopee.status(),{headers:{'Cache-Control':'no-store'}});
       if(request.method==='POST')return Response.json(await this.fluxoShopee.executar(),{headers:{'Cache-Control':'no-store'}});
@@ -214,6 +219,7 @@ export class Fila {
     if (caminho === '/cron') {
       this.cadastrarLoteComercial();
       await this.processar();
+      try{await this.divulgacao.executar();}catch{console.log('Falha isolada no módulo de divulgação');}
       return new Response(null,{status:204});
     }
     let resultadoLote;
@@ -274,6 +280,19 @@ const fila = env => env.FILA.get(env.FILA.idFromName('principal'));
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/r/')) {
+      if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
+      if(!/^\/r\/[a-z-]{1,40}$/.test(path))return new Response(null,{status:404});
+      try{return await fila(env).fetch(new Request('https://interno'+path,{method:request.method}));}
+      catch{return new Response('Canal temporariamente indisponível.',{status:503});}
+    }
+    if (path === '/api/divulgacao') {
+      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
+        return new Response('Acesso negado.',{status:401});
+      if(request.method!=='GET')return new Response(null,{status:405});
+      try{return await fila(env).fetch(new Request('https://interno/divulgacao-painel'));}
+      catch{return new Response('Painel indisponível.',{status:503});}
+    }
     if (path === '/api/status') return Response.json({
       robo:'Radar Afiliados', versao:VERSION, servidor:'online',
       modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env), shopee:statusShopee(env).estado
@@ -348,7 +367,7 @@ export default {
       try { return await fila(env).fetch(request); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
-    if (!['/','/index.html'].includes(path)) return new Response(null,{status:404});
+    if (!['/','/index.html','/divulgacao.html'].includes(path)) return new Response(null,{status:404});
     return env.ASSETS.fetch(request);
   },
   async scheduled(event, env, ctx) {
