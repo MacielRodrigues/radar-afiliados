@@ -138,7 +138,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === '/api/status') return Response.json({
       robo:'Radar Afiliados', versao:VERSION, servidor:'online',
-      modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env)
+      modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!env.RADAR_ADMIN
     });
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
     if (path === '/api/ofertas') {
