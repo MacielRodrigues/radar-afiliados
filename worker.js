@@ -1,4 +1,5 @@
-const VERSION = "1.2.0";
+import { linkML } from "./public/mercado.js";
+const VERSION = "1.3.0";
 const CHAT_ID = "-1005761750533";
 
 async function testarTelegram(env) {
@@ -117,10 +118,12 @@ export class Fila {
     }
     if (request.method === 'POST') {
       let valores;
+      const simulacao = new URL(request.url).pathname === "/api/mercado-simulacao";
       try { valores = oferta(await request.json()); }
       catch { return new Response('Confira título, URL HTTPS e data.',{status:400}); }
+      if (simulacao && !linkML(valores[1])) return new Response("Link inválido",{status:400});
       const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio)
-        VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +ativo(this.env));
+        VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +(!simulacao && ativo(this.env)));
       if (!result.toArray().length) return new Response('Link já cadastrado.',{status:409});
     }
     const rows = query => this.sql.exec(query).toArray();
@@ -142,14 +145,14 @@ export default {
       modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env)
     });
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
-    if (path === '/api/ofertas') {
+    if (path === "/api/ofertas" || path === "/api/mercado-simulacao") {
       if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
         return new Response('Acesso negado. Confira a chave do painel.',{status:401});
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
       try { return await fila(env).fetch(request); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
-    if (!['/','/index.html'].includes(path)) return new Response(null,{status:404});
+    if (!["/","/index.html","/mercado.js"].includes(path)) return new Response(null,{status:404});
     return env.ASSETS.fetch(request);
   },
   async scheduled(event, env, ctx) {

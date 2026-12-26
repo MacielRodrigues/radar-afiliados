@@ -59,3 +59,29 @@ for (const nome of ['Radar_admin_key','RADAR_ADMIN_KEY']) {
   env.RADAR_ADMIN='teste';
 }
 console.log('OK autenticação e modo de teste');
+
+import {selecionar,linkML} from './public/mercado.js';
+const lote = selecionar([
+ 'A | R$ 1.000,00 | 900 | https://meli.la/testA',
+ 'B | 200 | 100 | https://meli.la/testB',
+ 'B | 200 | 100 | https://meli.la/testB',
+ 'C | 100 | 99 | https://meli.la/testC',
+ 'D | 100 | 70 | https://meli.la.invalid/testD',
+ 'E | 100 | -1 | https://meli.la/testE'
+].join('\n'),10,0);
+assert.deepEqual(lote.itens.map(o=>o.desconto),[50,10]);
+assert.equal(Date.parse(lote.itens[1].horario),900000);
+assert.equal(lote.avisos.length,4);
+assert.equal(linkML('https://meli.la@invalid.test/x'),false);
+env.PUBLICAR='true';
+const anterior=chamadas;
+const simular = item=>worker.fetch(new Request('https://local/api/mercado-simulacao',{
+  method:'POST',headers:{Authorization:'Bearer teste'},body:JSON.stringify(item)
+}),env);
+assert.equal((await simular({...lote.itens[0],link:'https://example.invalid/x'})).status,400);
+assert.equal((await simular(lote.itens[0])).status,200);
+assert.equal((await simular(lote.itens[0])).status,409);
+await fila.processar();
+assert.equal(chamadas,anterior);
+assert.equal((await (await api()).json()).ofertas.find(o=>o.titulo===lote.itens[0].titulo).estado,'simulada');
+console.log('OK lote Mercado Livre sem envio');

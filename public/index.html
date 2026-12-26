@@ -15,7 +15,7 @@ h1,h2{margin-top:0}
 small{color:#94a3b8}
 button{background:#2563eb;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-size:16px;cursor:pointer}
 .valor{color:#4ade80;font-size:28px;font-weight:bold}
-input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
+textarea{resize:vertical;width:100%;font:inherit}input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
 </style>
 </head>
 <body>
@@ -24,6 +24,20 @@ input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a
 <small>Painel de gerenciamento</small>
 </header>
 <main>
+<section class="card">
+<small>VERSÃO 1.3.0 · SIMULAÇÃO</small>
+<h2>Ofertas do Mercado Livre</h2>
+<p>Cole uma oferta por linha, com os campos separados por |. Use links curtos gerados na sua conta. Confira preços e comissão no Mercado Livre.</p>
+<label>Produto | preço anterior | preço atual | link
+<textarea id="lote" rows="4" maxlength="15000" placeholder="Fone | 199,90 | 149,90 | https://meli.la/…"></textarea></label>
+<label>Desconto mínimo (%)<input id="minimo" type="number" min="0" max="99" value="10"></label>
+<label>Início da simulação (hora local)<input id="inicio" type="datetime-local"></label>
+<button id="analisar">Calcular descontos e ordenar</button>
+<div id="resultado" aria-live="polite"></div>
+<small>O agendamento exige a chave do ambiente atual. Links simulados ficam no histórico e não podem ser cadastrados novamente.</small>
+<button hidden id="importar">Agendar simulações com a chave do painel</button>
+<p id="retorno" role="status"></p>
+</section>
 <section class="card">
 <h2>Fila de divulgação</h2>
 <p>Uma oferta a cada 15 minutos. Simulações ficam no histórico e não serão enviadas.</p>
@@ -96,6 +110,54 @@ alert('Link copiado!');
 prompt('Copie o link:','https://meli.la/15EmBsR');
 }
 }
+</script>
+<script type="module">
+import { selecionar } from '/mercado.js';
+const campo = id=>document.getElementById(id);
+const inicio=campo('inicio'), enviar=campo('importar');
+const agora = new Date(Math.ceil(Date.now()/900000)*900000);
+inicio.value=new Date(+agora-agora.getTimezoneOffset()*60000).toISOString().slice(0,16);
+let itens=[];
+function limpar(){
+  itens=[];
+  enviar.hidden=true;
+  campo('resultado').replaceChildren();
+  campo('retorno').textContent='';
+}
+for(const id of ['lote','minimo','inicio']) campo(id).oninput=limpar;
+campo('analisar').onclick=()=>{
+  limpar();
+  try {
+    const dados=selecionar(campo('lote').value,campo('minimo').valueAsNumber,Date.parse(inicio.value));
+    itens=dados.itens;
+    for(const texto of [...itens.map(o=>o.titulo+'\n'+new Date(o.horario).toLocaleString('pt-BR')+' · '+o.link), ...dados.avisos]){
+      const linha=document.createElement('article');
+      linha.textContent=texto;
+      campo('resultado').append(linha);
+    }
+    enviar.hidden=!itens.length;
+  } catch(e){campo('retorno').textContent=e.message;}
+};
+enviar.onclick=async()=>{
+  const chave=campo('chave').value;
+  const retorno=campo('retorno');
+  if(!chave){retorno.textContent='Preencha a chave do painel na seção abaixo.';return;}
+  let ok=0, repetidos=0;
+  const resumo=()=>ok+' agendadas em simulação · '+repetidos+' repetidas.';
+  const controles=[enviar,...['lote','minimo','inicio','analisar'].map(campo)];
+  controles.forEach(c=>c.disabled=true);
+  try {
+    for(const item of itens){
+      const r=await fetch('/api/mercado-simulacao',{method:'POST',headers:{Authorization:'Bearer '+chave,'Content-Type':'application/json'},body:JSON.stringify(item)});
+      if(r.status===409) repetidos++;
+      else if(r.ok) ok++;
+      else throw Error(r.status===401?'Confira a chave do painel.':'Falha no agendamento.');
+      retorno.textContent=resumo();
+    }
+    enviar.hidden=true;
+  }catch(e){retorno.textContent=resumo()+' Lote interrompido. '+e.message;}
+  finally{controles.forEach(c=>c.disabled=false);if(ok) campo('atualizar').click();}
+};
 </script>
 </body>
 </html>
