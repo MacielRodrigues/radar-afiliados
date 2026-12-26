@@ -11,6 +11,8 @@
   "triggers": {
     "crons": ["*/15 * * * *"]
   },
+  "durable_objects": {"bindings":[{"name":"FILA","class_name":"Fila"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Fila"]}],
   "observability": {
     "enabled": true
   }
