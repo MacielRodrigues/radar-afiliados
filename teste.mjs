@@ -43,3 +43,19 @@ assert.equal(chamadas,4);
 const dados=await (await api()).json();
 assert.deepEqual(dados.ofertas.map(x=>x.estado).sort(),['agendada','agendada','falhou','incerta','publicada','simulada','simulada']);
 console.log('OK',dados.totais);
+
+delete env.PUBLICAR;
+for (const nome of ['Radar_admin_kay','RADAR_ADMIN_KAY']) {
+  env[nome]='alternativa';
+  assert.equal((await api(null,'alternativa')).status,401);
+  delete env.RADAR_ADMIN;
+  assert.equal((await api(null,'alternativa')).status,200);
+  assert.equal((await api(null,'errada')).status,401);
+  const status = await (await worker.fetch(new Request('https://local/api/status'),env)).json();
+  assert.equal(status.painelConfigurado,true);
+  assert.equal(status.divulgacaoAutomatica,false);
+  delete env[nome];
+  assert.equal((await api(null,'alternativa')).status,401);
+  env.RADAR_ADMIN='teste';
+}
+console.log('OK autenticação e modo de teste');

@@ -52,7 +52,8 @@ async function executarRadar(env) {
   return resultado;
 }
 
-const ativo = env => env.PUBLICAR === "true" && !!env.TELEGRAM_BOT_TOKEN && !!env.RADAR_ADMIN;
+const chaveAdmin = env => env.RADAR_ADMIN ?? env.Radar_admin_kay ?? env.RADAR_ADMIN_KAY;
+const ativo = env => env.PUBLICAR === "true" && !!env.TELEGRAM_BOT_TOKEN && !!chaveAdmin(env);
 
 function oferta(body) {
   const titulo = body.titulo.trim();
@@ -138,12 +139,12 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === '/api/status') return Response.json({
       robo:'Radar Afiliados', versao:VERSION, servidor:'online',
-      modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!env.RADAR_ADMIN
+      modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env)
     });
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
     if (path === '/api/ofertas') {
-      if (!env.RADAR_ADMIN || request.headers.get('Authorization') !== 'Bearer '+env.RADAR_ADMIN)
-        return new Response('Acesso negado. Verifique RADAR_ADMIN.',{status:401});
+      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
+        return new Response('Acesso negado. Confira a chave do painel.',{status:401});
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
       try { return await fila(env).fetch(request); }
       catch { return new Response('Fila indisponível.',{status:503}); }
