@@ -1,4 +1,4 @@
-# Radar Afiliados 1.3.4
+# Radar Afiliados 1.3.5
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -38,3 +38,8 @@ O módulo selecao.js recebe produtos normalizados de um futuro coletor, sem cham
 ## Captação Shopee (v1.3.4, preparação)
 
 POST /api/shopee/captacao exige a chave do painel e as duas flags SHOPEE_ENABLED e SHOPEE_CAPTACAO_ENABLED em true, além das credenciais. Ambas ficam false em produção e preview. O coletor consulta no máximo duas páginas de vinte produtos; remove IDs repetidos, inválidos e ofertas fora do período; retorna somente candidatos para validação. Interrompe em erros ou limite, sem novas tentativas. Não roda no cron, não insere na fila e não altera os três links do Mercado Livre. Os nomes de campos do GraphQL são provisórios: confirmar o contrato brasileiro com a documentação autenticada antes de ativar. Preços, taxa de comissão e desconto retornados são campos informados pela API, sem conversão presumida. Não há comprovação de estoque, preço anterior ou atribuição do link. Por isso, não entram no seletor de publicação até esses dados serem validados. Execute node teste-captacao.mjs para testes com rede substituída.
+
+
+## Geração de links Shopee (v1.3.5, preparação)
+
+POST /api/shopee/link exige chave administrativa e JSON com o campo produto (URL direta de produto Shopee Brasil). A geração só acontece com SHOPEE_ENABLED e SHOPEE_LINKS_ENABLED em true e credenciais presentes; ambas ficam false por padrão. O módulo links-shopee.js prepara o contrato provisório generateShortLink, assina a consulta, envia uma única chamada e aceita exclusivamente links curtos HTTPS nos domínios permitidos. Sub IDs reservados: radar e telegram. Não segue redirecionamentos, não usa links comuns como fallback, não tenta novamente em erro e não publica nem registra na fila. O contrato GraphQL e os domínios retornados devem ser verificados na documentação autenticada do Brasil. Um link retornado ainda requer validação de destino e atribuição; não prova comissão nem autorização de divulgação. Rodar node teste-links-shopee.mjs para validar o módulo em ambiente simulado. Depois da aprovação, testar um único produto em modo prévia antes de ligar automação.
