@@ -116,3 +116,38 @@ await fila.testeRealUmaVez();
 assert.equal(enviadosTeste,1);
 assert.equal((await (await worker.fetch(new Request('https://local/api/status'),env)).json()).divulgacaoAutomatica,false);
 console.log('OK diagnóstico único sem ativar publicidade');
+
+const agora = Date.now(), inicioLote = new Date(agora+60000).toISOString(), validade = new Date(agora+86400000).toISOString();
+const dadosLote = {acao:'lote',modo:'teste',horario:inicioLote,validade,intervalo:30,itens:[
+  {titulo:'Oferta A',link:'https://meli.la/teste-a'},
+  {titulo:'Oferta B',link:'https://meli.la/teste-b'},
+  {titulo:'Duplicada',link:'https://meli.la/teste-a'}
+]};
+const lr=await acao(dadosLote);
+assert.equal(lr.status,200);
+const ld=await lr.json();
+assert.deepEqual(ld.resultadoLote,{agendadas:2,duplicadas:1});
+assert.equal((await acao({...dadosLote,intervalo:1})).status,400);
+assert.equal((await acao({...dadosLote,validade:inicioLote})).status,400);
+assert.equal((await acao({...dadosLote,itens:[{titulo:'Inválido',link:'https://meli.la.example.invalid/'}]})).status,400);
+assert.equal((await acao(dadosLote,'errada')).status,401);
+const a=ld.ofertas.find(x=>x.titulo==='Oferta A'),b=ld.ofertas.find(x=>x.titulo==='Oferta B');
+assert.equal(b.horario-a.horario,30*60000);
+assert.equal(a.real_envio,0);
+assert.equal(a.validade,Date.parse(validade));
+db.prepare("UPDATE ofertas SET validade=? WHERE id=?").run(agora-1,a.id);
+await fila.processar();
+assert.equal((await historico()).find(x=>x.id===a.id).estado,'expirada');
+assert.equal(enviadosTeste,1);
+assert.equal((await (await fila.statusTesteReal()).json()).testeReal,'enviado');
+console.log('OK lote, duplicação, validade, domínio oficial e preservação do diagnóstico');
+env.PUBLICAR='true';
+const real={...dadosLote,itens:[{titulo:'Oferta real de teste local',link:'https://meli.la/teste-real-lote'}]};
+assert.equal((await acao(real)).status,409);
+const rr=await acao({...real,modo:'real'});
+assert.equal(rr.status,200);
+assert.equal((await rr.json()).ofertas.find(x=>x.titulo==='Oferta real de teste local').real_envio,1);
+delete env.PUBLICAR;
+assert.equal((await fila.testeRealUmaVez()),false);
+assert.equal(enviadosTeste,1);
+console.log('OK confirmação do modo real no lote, sem publicar mensagens');

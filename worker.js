@@ -1,4 +1,4 @@
-const VERSION = "1.2.2";
+const VERSION = "1.3.0";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -68,6 +68,21 @@ function oferta(body) {
   return [titulo, url.href, horario];
 }
 
+function lote(body, agora) {
+  if (!Array.isArray(body.itens) || body.itens.length < 1 || body.itens.length > 20) throw Error();
+  const inicio = Date.parse(body.horario), validade = Date.parse(body.validade);
+  const intervalo = Number(body.intervalo);
+  if (!Number.isFinite(inicio) || !Number.isFinite(validade) || inicio < agora-60000 ||
+      !Number.isInteger(intervalo) || intervalo < 15 || intervalo > 1440 ||
+      validade <= inicio+(body.itens.length-1)*intervalo*60000 || validade > agora+7*86400000) throw Error();
+  return body.itens.map((item,i)=>{
+    const valores = oferta({titulo:item.titulo,link:item.link,horario:new Date(inicio+i*intervalo*60000).toISOString()});
+    const url = new URL(valores[1]);
+    if (!(url.hostname === 'meli.la' || url.hostname === 'mercadolivre.com.br' || url.hostname.endsWith('.mercadolivre.com.br')) || url.port) throw Error();
+    return [...valores,validade];
+  });
+}
+
 export class Fila {
   constructor(ctx, env) {
     this.env = env;
@@ -76,6 +91,8 @@ export class Fila {
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
       erro TEXT, atualizado INTEGER, real_envio INTEGER)`);
+    if (!this.sql.exec("PRAGMA table_info(ofertas)").toArray().some(c=>c.name==='validade'))
+      this.sql.exec("ALTER TABLE ofertas ADD COLUMN validade INTEGER");
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS diagnosticos(id TEXT PRIMARY KEY, estado TEXT, atualizado INTEGER)");
   }
@@ -112,6 +129,7 @@ export class Fila {
     const now = Date.now();
     const sql = this.sql;
     sql.exec("UPDATE ofertas SET estado='incerta', erro='Envio interrompido' WHERE estado='enviando' AND atualizado < ?", now-300000);
+    sql.exec("UPDATE ofertas SET estado='expirada', erro='Validade encerrada', atualizado=? WHERE estado='agendada' AND validade IS NOT NULL AND validade<=?", now, now);
     const publicar = ativo(this.env);
     const item = sql.exec(`UPDATE ofertas SET estado=CASE WHEN real_envio AND ? THEN 'enviando' ELSE 'simulada' END, atualizado=?, tentativas=tentativas+real_envio*?
       WHERE id=(SELECT id FROM ofertas WHERE estado='agendada' AND horario<=?
@@ -150,13 +168,14 @@ export class Fila {
       if (!(await this.testeRealUmaVez())) await this.processar();
       return new Response(null,{status:204});
     }
+    let resultadoLote;
     if (request.method === 'POST') {
       let body;
       try { body = await request.json(); if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error(); }
       catch { return new Response('Dados inválidos.',{status:400}); }
       const publicar = ativo(this.env);
       const alterar = body.acao === 'cancelar' || body.acao === 'reagendar';
-      if (body.acao && !alterar) return new Response('Ação inválida.',{status:400});
+      if (body.acao && !alterar && body.acao !== 'lote') return new Response('Ação inválida.',{status:400});
       if (alterar && (!Number.isSafeInteger(body.id) || body.id < 1))
         return new Response('Oferta inválida.',{status:400});
       if (body.acao === 'cancelar') {
@@ -165,11 +184,22 @@ export class Fila {
       } else {
         if ((publicar || body.modo !== undefined) && body.modo !== (publicar ? 'real' : 'teste'))
           return new Response('O modo mudou. Atualize o painel e confirme novamente.',{status:409});
-        if (body.acao === 'reagendar') {
+        if (body.acao === 'lote') {
+          let itens;
+          const agora = Date.now();
+          try { itens = lote(body, agora); }
+          catch { return new Response('Confira os links oficiais do Mercado Livre, títulos, datas e intervalo (mínimo 15 minutos).',{status:400}); }
+          resultadoLote = {agendadas:0,duplicadas:0};
+          for (const [titulo,link,horario,validade] of itens) {
+            const inserido = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio,validade)
+              VALUES(?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`,titulo,link,horario,agora,+publicar,validade).toArray().length;
+            resultadoLote[inserido?'agendadas':'duplicadas']++;
+          }
+        } else if (body.acao === 'reagendar') {
           const horario = Date.parse(body.horario);
           if (!Number.isFinite(horario)) return new Response('Confira a data.',{status:400});
           const result = this.sql.exec(`UPDATE ofertas SET estado='agendada', horario=?, atualizado=?, real_envio=?, tentativas=0, erro=NULL
-            WHERE id=? AND estado IN ('simulada','cancelada','falhou') RETURNING id`, horario, Date.now(), +publicar, body.id);
+            WHERE id=? AND estado IN ('simulada','cancelada','falhou') AND (validade IS NULL OR validade>?) RETURNING id`, horario, Date.now(), +publicar, body.id, Math.max(horario,Date.now()));
           if (!result.toArray().length) return new Response('Oferta não pode ser reagendada. Confira o histórico.',{status:409});
         } else {
           let valores;
@@ -184,8 +214,9 @@ export class Fila {
     const rows = query => this.sql.exec(query).toArray();
     return Response.json({
       ativo:ativo(this.env),
+      resultadoLote,
       totais:rows('SELECT estado,count(*) AS total FROM ofertas GROUP BY estado'),
-      ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
+      ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio,validade FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
     },{headers:{'Cache-Control':'no-store'}});
   }
 }

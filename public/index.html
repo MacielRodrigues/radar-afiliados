@@ -15,7 +15,7 @@ h1,h2{margin-top:0}
 small{color:#94a3b8}
 button{background:#2563eb;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-size:16px;cursor:pointer}
 .valor{color:#4ade80;font-size:28px;font-weight:bold}
-input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
+input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
 </style>
 </head>
 <body>
@@ -37,6 +37,17 @@ input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a
 <button id="salvar" disabled>Agendar</button>
 </form>
 <p id="aviso" role="alert"></p>
+<details class="card" style="border:1px solid #475569;padding:14px">
+<summary>Agendar várias ofertas</summary>
+<p>Use links gerados no portal de afiliados. Insira uma oferta por linha: título | link oficial.</p>
+<form id="lote">
+<label>Ofertas<textarea id="itensLote" rows="5" placeholder="Nome do produto | https://meli.la/..." required maxlength="35000"></textarea></label>
+<label>Início da divulgação<input id="inicioLote" type="datetime-local" required></label>
+<label>Intervalo em minutos<input id="intervaloLote" type="number" min="15" max="1440" value="30" required></label>
+<label>Validade das informações<input id="validadeLote" type="datetime-local" required></label>
+<button id="salvarLote" disabled>Agendar lote</button>
+</form>
+</details>
 <h3>Últimas 50 atualizações</h3>
 <div id="historico"></div>
 </section>
@@ -68,7 +79,7 @@ async function consultar(evento, acao=null){
   const dados = acao || Object.fromEntries(new FormData(form));
   const enviar = inserir || !!acao;
   ocupado = true;
-  el('salvar').disabled = true;
+  el('salvar').disabled = true; el('salvarLote').disabled = true;
   el('aviso').textContent = '';
   try {
     if(inserir) dados.horario = new Date(dados.horario).toISOString();
@@ -92,9 +103,10 @@ async function consultar(evento, acao=null){
       const detalhe = document.createElement('div');
       detalhe.textContent = o.titulo+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
         '\nAtualização '+new Date(o.atualizado).toLocaleString('pt-BR')+' '+(o.erro||'')+
+        (o.validade ? '\nValidade '+new Date(o.validade).toLocaleString('pt-BR') : '')+
         (o.estado==='agendada' ? '\nModo do cadastro: '+(o.real_envio?'real':'simulação') : '');
       linha.append(detalhe);
-      if(o.estado==='agendada' || ['simulada','cancelada','falhou'].includes(o.estado)){
+      if(o.estado==='agendada' || (['simulada','cancelada','falhou'].includes(o.estado) && (!o.validade || o.validade>Date.now()))){
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = o.estado==='agendada'?'Cancelar oferta':'Reagendar para agora';
@@ -108,13 +120,29 @@ async function consultar(evento, acao=null){
       return linha;
     }));
     if(inserir) form.reset();
-    if(enviar) el('aviso').textContent = 'Fila atualizada com sucesso.';
+    if(acao?.acao==='lote') {
+      el('aviso').textContent = 'Lote: '+data.resultadoLote.agendadas+' agendada(s), '+data.resultadoLote.duplicadas+' duplicada(s) ignorada(s).';
+      el('lote').reset();
+    } else if(enviar) el('aviso').textContent = 'Fila atualizada com sucesso.';
   } catch(e){ el('aviso').textContent = e.message; modoAtual = null; }
-  finally { ocupado = false; el('salvar').disabled = modoAtual === null; }
+  finally { ocupado = false; el('salvar').disabled = modoAtual === null; el('salvarLote').disabled = modoAtual === null; }
 }
+el('lote').onsubmit = evento=>{
+  evento.preventDefault();
+  try {
+    const itens = el('itensLote').value.split(/\r?\n/).filter(l=>l.trim()).map(l=>{
+      const partes=l.split('|');
+      if(partes.length!==2 || !partes[0].trim() || !partes[1].trim()) throw Error('Use título | link em cada linha.');
+      return {titulo:partes[0].trim(),link:partes[1].trim()};
+    });
+    if(itens.length<1 || itens.length>20) throw Error('Informe de 1 a 20 ofertas.');
+    if(!confirm('Agendar '+itens.length+' oferta(s)? Links duplicados serão ignorados.')) return;
+    consultar(null,{acao:'lote',itens,horario:new Date(el('inicioLote').value).toISOString(),validade:new Date(el('validadeLote').value).toISOString(),intervalo:Number(el('intervaloLote').value)});
+  } catch(e) { el('aviso').textContent=e.message; }
+};
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
-el('chave').oninput = ()=>{ modoAtual = null; el('salvar').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
+el('chave').oninput = ()=>{ modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
 async function copiar(){
 try{
 await navigator.clipboard.writeText('https://meli.la/15EmBsR');
