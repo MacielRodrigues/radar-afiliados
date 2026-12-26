@@ -6,7 +6,8 @@
 <body><header><a href="/">← Radar Afiliados</a><h1>Radar Divulgação</h1><p>Campanhas e acompanhamento do canal</p></header>
 <main><section><label for="chave">Chave do painel</label><input id="chave" type="password" autocomplete="off"><button id="atualizar">Consultar campanhas</button><p id="aviso" role="status"></p></section>
 <div id="dados" hidden><div class="stats"><section><span class="muted">Acessos registrados</span><div class="stat" id="cliques">0</div></section><section><span class="muted">Destinos autorizados</span><div class="stat" id="destinos">0</div></section></div>
-<section style="margin-top:14px"><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
+<section style="margin-top:14px"><h2>Inscritos no Telegram</h2><div class="stat" id="inscritos">—</div><p id="variacao" class="muted"></p><p id="monitorStatus" class="muted"></p><div id="historicoInscritos"></div></section>
+<section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
 <h2>Campanhas</h2><div id="lista"></div></div></main>
 <script>
 const el=id=>document.getElementById(id);
@@ -23,6 +24,12 @@ function arte(c,url){
  const a=document.createElement('a');a.download='radar-'+c.id+'.png';a.href=canvas.toDataURL('image/png');a.click();
 }
 function render(data){
+ const m=data.inscritos;
+ el('inscritos').textContent=m?.atual??'—';
+ el('variacao').textContent=m?.variacao==null?'Aguardando duas medições válidas.':(m.variacao>0?'+':'')+m.variacao+' inscrito(s) desde '+m.desde;
+ el('monitorStatus').textContent=m?.atualizado?'Última contagem válida: '+new Date(m.atualizado).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+(m.ultimaTentativa?.estado!=='ok'?' • tentativa mais recente sem sucesso':''):(m?.habilitado?'Aguardando a primeira contagem diária.':'Monitor desativado.');
+ el('historicoInscritos').replaceChildren();
+ for(const h of m?.historico??[]){el('historicoInscritos').append(elemento('p',h.dia+' — '+h.total+' inscritos','muted'));}
  el('cliques').textContent=data.cliques;el('destinos').textContent=data.destinosAutorizados;
  el('modo').textContent=data.automatico?'Ativada para destinos Telegram autorizados.':'Desativada. As campanhas estão prontas para uso manual autorizado.';
  el('envios').textContent='Divulgações confirmadas: '+(data.envios.find(x=>x.estado==='enviado')?.total||0);

@@ -4,7 +4,9 @@ import {captarShopee} from "./captacao.js";
 import {gerarLinkShopee} from "./links-shopee.js";
 import {FluxoShopee} from "./fluxo-shopee.js";
 import {Divulgacao} from "./divulgacao.js";
-const VERSION = "1.4.0";
+import {MonitorInscritos} from "./monitor.js";
+import {formatarOferta} from "./formato-oferta.js";
+const VERSION = "1.4.1";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -105,6 +107,7 @@ export class Fila {
     this.sql = ctx.storage.sql;
     this.fluxoShopee = new FluxoShopee(this.sql,env);
     this.divulgacao = new Divulgacao(this.sql,env);
+    this.monitor = new MonitorInscritos(this.sql,env,CHAT_ID);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ofertas(
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
@@ -179,7 +182,7 @@ export class Fila {
         AND anterior.atualizado>?))
       ORDER BY horario,id LIMIT 1) RETURNING *`, +publicar, now, +publicar, now, ...LOTE_LINKS, ...LOTE_LINKS, now-30*60000).toArray()[0];
     if (!item) return;
-    const text = item.titulo + "\n\nLink de afiliado • Posso receber comissão\n" + item.link;
+    const text = formatarOferta(item);
     if (item.estado === 'simulada') return;
     let estado = 'incerta', erro = 'Confira o canal antes de reenviar', horario = item.horario;
     try {
@@ -207,7 +210,7 @@ export class Fila {
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
     if (caminho === '/divulgacao-painel' && request.method==='GET')
-      return Response.json(this.divulgacao.painel(),{headers:{'Cache-Control':'no-store'}});
+      return Response.json({...this.divulgacao.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
     if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method);
     if (caminho === '/shopee-fluxo') {
       if(request.method==='GET')return Response.json(this.fluxoShopee.status(),{headers:{'Cache-Control':'no-store'}});
@@ -220,6 +223,7 @@ export class Fila {
       this.cadastrarLoteComercial();
       await this.processar();
       try{await this.divulgacao.executar();}catch{console.log('Falha isolada no módulo de divulgação');}
+      try{await this.monitor.atualizar();}catch{console.log('Falha isolada no monitor de inscritos');}
       return new Response(null,{status:204});
     }
     let resultadoLote;

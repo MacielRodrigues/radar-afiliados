@@ -1,4 +1,4 @@
-# Radar Afiliados 1.4.0
+# Radar Afiliados 1.4.1
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -53,3 +53,8 @@ GET /api/shopee/fluxo (chave do painel) lê o resumo da última execução e a c
 ## Radar Divulgação (v1.4.0)
 
 Painel /divulgacao.html protegido para leitura de dados pela chave administrativa. Cinco campanhas de rascunho para Telegram, WhatsApp Status, Instagram, Facebook e site próprio, com textos e links /r/<campanha> para o canal público do operador. Cada GET redireciona exclusivamente para https://t.me/radarofertasbrasil277 e incrementa um contador agregado — sem armazenar IP, cookies ou identificadores de visitantes na aplicação. Contagens incluem robôs e prévias; não medem pessoas únicas, conversões ou inscritos. O painel oferece cópia de texto e URL e criação local de imagem promocional. Não busca grupos nem contatos, não envia DMs e não publica em redes não integradas. Para parcerias Telegram somente, o adaptador do cron usa lista explícita de IDs de canais/grupos que autorizaram divulgação (DIVULGACAO_TELEGRAM_CHAT_IDS como segredo, até dez), excluindo o canal de ofertas original; DIVULGACAO_BASE_URL deve ser a origem HTTPS do Worker; DIVULGACAO_PUBLICAR precisa ser true. Por padrão false em produção e preview. Máximo uma publicação por dia global e uma por destino, com reserva persistente e sem repetição de falhas ou resultado incerto. Nenhum ID externo autorizado foi cadastrado nesta versão. WhatsApp, Instagram, Facebook e site têm apenas conteúdo preparado, não automação de postagem. O cron de ofertas existente continua independente. Teste node teste-divulgacao.mjs com SQLite e transporte simulado.
+
+
+## Monitor de inscritos e formato de ofertas (v1.4.1)
+
+MONITOR_INSCRITOS=true na produção e false em preview. O cron existente consulta o getChatMemberCount da API Telegram apenas uma vez por data de Brasília, com o token e ID do próprio canal já autorizado. A reserva fica persistente; falha não é repetida no mesmo dia. Painel Radar Divulgação mostra a última contagem válida, variação desde a amostra anterior e até 14 registros válidos; guarda até 90 dias, sem dados pessoais de inscritos. Não infere origem das inscrições pelos cliques. Nenhum envio é necessário. Novas mensagens da fila usam formato melhorado com nome do canal, título original, link e avisos de variação de preço e comissão; preservam a prévia do Telegram e não inventam valores/descontos. Não altera os itens já publicados nem reabre registros. Teste node teste-monitor.mjs com SQLite e rede simulada.
