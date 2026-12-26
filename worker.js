@@ -131,7 +131,7 @@ export class Fila {
   }
 }
 
-const fila = env => env.FILA.get(env.FILA.idFromName('principal'));
+const fila = env => env.FILA.get(env.FILA.idFromName(env.TEST_HASH ? 'teste-bde8' : 'principal'));
 
 export default {
   async fetch(request, env) {
@@ -143,7 +143,7 @@ export default {
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
     if (path === '/api/ofertas') {
       const auth = request.headers.get('Authorization') || '';
-      const preview = env.PUBLICAR === 'false' && !env.RADAR_ADMIN && !env.TELEGRAM_BOT_TOKEN &&
+      const preview = Date.now() < 1798247910000 && env.PUBLICAR === 'false' && !env.RADAR_ADMIN && !env.TELEGRAM_BOT_TOKEN &&
         env.TEST_HASH && /^Bearer [a-f0-9]{64}$/.test(auth) &&
         Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(auth.slice(7)))), b=>b.toString(16).padStart(2,'0')).join('') === env.TEST_HASH;
       if (!preview && (!env.RADAR_ADMIN || auth !== 'Bearer '+env.RADAR_ADMIN))
