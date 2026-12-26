@@ -142,9 +142,15 @@ export default {
     });
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
     if (path === '/api/ofertas') {
-      if (!env.RADAR_ADMIN || request.headers.get('Authorization') !== 'Bearer '+env.RADAR_ADMIN)
+      const auth = request.headers.get('Authorization') || '';
+      const preview = env.PUBLICAR === 'false' && !env.RADAR_ADMIN && !env.TELEGRAM_BOT_TOKEN &&
+        env.TEST_HASH && /^Bearer [a-f0-9]{64}$/.test(auth) &&
+        Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(auth.slice(7)))), b=>b.toString(16).padStart(2,'0')).join('') === env.TEST_HASH;
+      if (!preview && (!env.RADAR_ADMIN || auth !== 'Bearer '+env.RADAR_ADMIN))
         return new Response('Acesso negado. Verifique RADAR_ADMIN.',{status:401});
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
+      if (preview && request.method === 'POST' && new URL(request.url).search === '?simular')
+        return fila(env).fetch('https://interno/cron');
       try { return await fila(env).fetch(request); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }

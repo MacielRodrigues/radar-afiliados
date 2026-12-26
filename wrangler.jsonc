@@ -15,7 +15,7 @@
   "durable_objects": {"bindings":[{"name":"FILA","class_name":"Fila"}]},
   "migrations":[{"tag":"v1","new_sqlite_classes":["Fila"]}],
   "previews": {
-    "vars": {"PUBLICAR": "false"},
+    "vars": {"PUBLICAR": "false", "TEST_HASH": "fb56dd590a6ad6d6d2309d90926f1bc6ea3e5f6d4a038add814abee7b12b2938"},
     "durable_objects": {"bindings": [{"name": "FILA", "class_name": "Fila"}]}
   },
   "observability": {
