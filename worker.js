@@ -1,4 +1,4 @@
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 const CHAT_ID = "-1005761750533";
 
 async function testarTelegram(env) {
@@ -10,6 +10,7 @@ async function testarTelegram(env) {
     `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getChatMember`,
     {
       method: "POST",
+      signal: AbortSignal.timeout(12000),
       headers: {
         "Content-Type": "application/json"
       },
@@ -24,7 +25,7 @@ async function testarTelegram(env) {
 
   return resposta.ok &&
     dados.ok === true &&
-    dados.result.status === "administrator" &&
+    dados.result?.status === "administrator" &&
     dados.result.can_post_messages === true;
 }
 
@@ -83,6 +84,7 @@ export class Fila {
     const publicar = ativo(this.env);
     const item = sql.exec(`UPDATE ofertas SET estado=CASE WHEN real_envio AND ? THEN 'enviando' ELSE 'simulada' END, atualizado=?, tentativas=tentativas+real_envio*?
       WHERE id=(SELECT id FROM ofertas WHERE estado='agendada' AND horario<=?
+      AND NOT EXISTS (SELECT 1 FROM ofertas WHERE estado='enviando')
       ORDER BY horario,id LIMIT 1) RETURNING *`, +publicar, now, +publicar, now).toArray()[0];
     if (!item) return;
     const text = item.titulo + "\n\nLink de afiliado • Posso receber comissão\n" + item.link;
@@ -116,18 +118,41 @@ export class Fila {
       return new Response(null,{status:204});
     }
     if (request.method === 'POST') {
-      let valores;
-      try { valores = oferta(await request.json()); }
-      catch { return new Response('Confira título, URL HTTPS e data.',{status:400}); }
-      const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio)
-        VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +ativo(this.env));
-      if (!result.toArray().length) return new Response('Link já cadastrado.',{status:409});
+      let body;
+      try { body = await request.json(); if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error(); }
+      catch { return new Response('Dados inválidos.',{status:400}); }
+      const publicar = ativo(this.env);
+      const alterar = body.acao === 'cancelar' || body.acao === 'reagendar';
+      if (body.acao && !alterar) return new Response('Ação inválida.',{status:400});
+      if (alterar && (!Number.isSafeInteger(body.id) || body.id < 1))
+        return new Response('Oferta inválida.',{status:400});
+      if (body.acao === 'cancelar') {
+        const result = this.sql.exec("UPDATE ofertas SET estado='cancelada', atualizado=? WHERE id=? AND estado='agendada' RETURNING id", Date.now(), body.id);
+        if (!result.toArray().length) return new Response('Somente ofertas agendadas podem ser canceladas.',{status:409});
+      } else {
+        if ((publicar || body.modo !== undefined) && body.modo !== (publicar ? 'real' : 'teste'))
+          return new Response('O modo mudou. Atualize o painel e confirme novamente.',{status:409});
+        if (body.acao === 'reagendar') {
+          const horario = Date.parse(body.horario);
+          if (!Number.isFinite(horario)) return new Response('Confira a data.',{status:400});
+          const result = this.sql.exec(`UPDATE ofertas SET estado='agendada', horario=?, atualizado=?, real_envio=?, tentativas=0, erro=NULL
+            WHERE id=? AND estado IN ('simulada','cancelada','falhou') RETURNING id`, horario, Date.now(), +publicar, body.id);
+          if (!result.toArray().length) return new Response('Oferta não pode ser reagendada. Confira o histórico.',{status:409});
+        } else {
+          let valores;
+          try { valores = oferta(body); }
+          catch { return new Response('Confira título, URL HTTPS e data.',{status:400}); }
+          const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio)
+            VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +publicar);
+          if (!result.toArray().length) return new Response('Link já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
+        }
+      }
     }
     const rows = query => this.sql.exec(query).toArray();
     return Response.json({
       ativo:ativo(this.env),
       totais:rows('SELECT estado,count(*) AS total FROM ofertas GROUP BY estado'),
-      ofertas:rows('SELECT titulo,horario,estado,tentativas,erro,atualizado FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
+      ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
     },{headers:{'Cache-Control':'no-store'}});
   }
 }

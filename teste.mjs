@@ -11,7 +11,7 @@ const fila=new Fila({storage:{sql}},env);
 env.FILA={idFromName:x=>x,get:()=>fila};
 const api=(link,key='teste',horario=0)=>worker.fetch(new Request('https://local/api/ofertas',{
   method:link?'POST':'GET',headers:{Authorization:'Bearer '+key},
-  body:link?JSON.stringify({titulo:'Teste',link,horario:new Date(horario).toISOString()}):undefined
+  body:link?JSON.stringify({titulo:'Teste',link,horario:new Date(horario).toISOString(),modo:env.PUBLICAR==='true'?'real':'teste'}):undefined
 }),env);
 let chamadas=0, status=200;
 globalThis.fetch=async (_,opts)=>{
@@ -59,3 +59,42 @@ for (const nome of ['Radar_admin_key','RADAR_ADMIN_KEY']) {
   env.RADAR_ADMIN='teste';
 }
 console.log('OK autenticação e modo de teste');
+
+const acao = (body,key='teste') => worker.fetch(new Request('https://local/api/ofertas',{
+  method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify(body)
+}),env);
+const historico = async () => (await (await api()).json()).ofertas;
+const sim = (await historico()).find(x=>x.estado==='simulada');
+assert.equal((await acao({acao:'reagendar',id:sim.id,horario:new Date().toISOString(),modo:'real'})).status,409);
+assert.equal((await acao({acao:'reagendar',id:sim.id,horario:new Date().toISOString(),modo:'teste'})).status,200);
+assert.equal((await acao({acao:'cancelar',id:sim.id})).status,200);
+assert.equal((await acao({acao:'cancelar',id:sim.id})).status,409);
+assert.equal((await acao({acao:'reagendar',id:sim.id,horario:new Date().toISOString(),modo:'teste'},'errada')).status,401);
+for(const estado of ['publicada','incerta']){
+  const item = (await historico()).find(x=>x.estado===estado);
+  assert.equal((await acao({acao:'reagendar',id:item.id,horario:new Date().toISOString(),modo:'teste'})).status,409);
+}
+env.PUBLICAR='true';
+assert.equal((await acao({acao:'reagendar',id:sim.id,horario:new Date().toISOString()})).status,409);
+assert.equal((await acao({acao:'reagendar',id:sim.id,horario:new Date().toISOString(),modo:'teste'})).status,409);
+assert.equal((await acao({acao:'reagendar',id:sim.id,horario:new Date().toISOString(),modo:'real'})).status,200);
+assert.equal((await historico()).find(x=>x.id===sim.id).real_envio,1);
+console.log('OK cancelamento, reagendamento, modo explícito e proteção contra duplicação');
+let liberar, iniciou;
+const bloqueio = new Promise(resolve=>{ liberar=resolve; });
+const inicio = new Promise(resolve=>{ iniciou=resolve; });
+let concorrentes=0;
+globalThis.fetch=async ()=>{
+  concorrentes++;
+  iniciou();
+  await bloqueio;
+  return Response.json({ok:true,result:{message_id:2}});
+};
+await api(link+'concorrente');
+const envio=fila.processar();
+await inicio;
+await fila.processar();
+assert.equal(concorrentes,1);
+liberar();
+await envio;
+console.log('OK exclusão de envios concorrentes');

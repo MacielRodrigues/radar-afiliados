@@ -26,7 +26,7 @@ input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a
 <main>
 <section class="card">
 <h2>Fila de divulgação</h2>
-<p>Uma oferta a cada 15 minutos. Simulações ficam no histórico e não serão enviadas.</p>
+<p>Uma oferta a cada 15 minutos. Simulações não são enviadas. Para publicar depois, reagende explicitamente no modo real.</p>
 <label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
@@ -58,36 +58,63 @@ input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a
 </main>
 <script>
 const el = id => document.getElementById(id);
-async function consultar(evento){
-  evento.preventDefault();
+let modoAtual = null;
+let ocupado = false;
+async function consultar(evento, acao=null){
+  if(evento) evento.preventDefault();
+  if(ocupado) return;
   const form = el('agenda');
-  const inserir = evento.type === 'submit';
-  const dados = Object.fromEntries(new FormData(form));
+  const inserir = evento?.type === 'submit';
+  const dados = acao || Object.fromEntries(new FormData(form));
+  const enviar = inserir || !!acao;
+  ocupado = true;
   el('salvar').disabled = true;
   el('aviso').textContent = '';
   try {
     if(inserir) dados.horario = new Date(dados.horario).toISOString();
+    if(enviar && dados.acao !== 'cancelar'){
+      if(modoAtual === null) throw Error('Atualize o modo primeiro.');
+      dados.modo = modoAtual ? 'real' : 'teste';
+      if(modoAtual && !confirm('Confirmar agendamento para publicação REAL no Telegram?')) return;
+    }
     const res = await fetch('/api/ofertas',{
-      method: inserir?'POST':'GET',
-      headers:{Authorization:'Bearer '+el('chave').value},
-      body: inserir?JSON.stringify(dados):undefined
+      method: enviar?'POST':'GET',
+      headers:{Authorization:'Bearer '+el('chave').value,'Content-Type':'application/json'},
+      body: enviar?JSON.stringify(dados):undefined
     });
     if(!res.ok) throw Error([400,401,409].includes(res.status)?await res.text():'Fila indisponível');
     const data = await res.json();
+    modoAtual = data.ativo;
     el('modo').textContent = (data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
       (data.totais.map(t=>t.estado+' '+t.total).join(' · ')||'Fila vazia');
     el('historico').replaceChildren(...data.ofertas.map(o=>{
       const linha = document.createElement('article');
-      linha.textContent = o.titulo+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
-        '\nAtualização '+new Date(o.atualizado).toLocaleString('pt-BR')+' '+(o.erro||'');
+      const detalhe = document.createElement('div');
+      detalhe.textContent = o.titulo+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
+        '\nAtualização '+new Date(o.atualizado).toLocaleString('pt-BR')+' '+(o.erro||'')+
+        (o.estado==='agendada' ? '\nModo do cadastro: '+(o.real_envio?'real':'simulação') : '');
+      linha.append(detalhe);
+      if(o.estado==='agendada' || ['simulada','cancelada','falhou'].includes(o.estado)){
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = o.estado==='agendada'?'Cancelar oferta':'Reagendar para agora';
+        btn.onclick = ()=>{
+          const cancelar = o.estado==='agendada';
+          if(confirm(cancelar?'Cancelar esta oferta?':'Reagendar no modo atual para o próximo processamento?'))
+            consultar(null,{acao:cancelar?'cancelar':'reagendar',id:o.id,horario:new Date().toISOString()});
+        };
+        linha.append(btn);
+      }
       return linha;
     }));
     if(inserir) form.reset();
-    el('salvar').disabled = false;
-  } catch(e){ el('aviso').textContent = e.message; el('salvar').disabled = true; }
+    if(enviar) el('aviso').textContent = 'Fila atualizada com sucesso.';
+  } catch(e){ el('aviso').textContent = e.message; modoAtual = null; }
+  finally { ocupado = false; el('salvar').disabled = modoAtual === null; }
 }
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
+el('chave').oninput = ()=>{ modoAtual = null; el('salvar').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
 async function copiar(){
 try{
 await navigator.clipboard.writeText('https://meli.la/15EmBsR');
