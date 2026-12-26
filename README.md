@@ -1,4 +1,4 @@
-# Radar Afiliados 1.4.1
+# Radar Afiliados 1.4.2
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -58,3 +58,8 @@ Painel /divulgacao.html protegido para leitura de dados pela chave administrativ
 ## Monitor de inscritos e formato de ofertas (v1.4.1)
 
 MONITOR_INSCRITOS=true na produção e false em preview. O cron existente consulta o getChatMemberCount da API Telegram apenas uma vez por data de Brasília, com o token e ID do próprio canal já autorizado. A reserva fica persistente; falha não é repetida no mesmo dia. Painel Radar Divulgação mostra a última contagem válida, variação desde a amostra anterior e até 14 registros válidos; guarda até 90 dias, sem dados pessoais de inscritos. Não infere origem das inscrições pelos cliques. Nenhum envio é necessário. Novas mensagens da fila usam formato melhorado com nome do canal, título original, link e avisos de variação de preço e comissão; preservam a prévia do Telegram e não inventam valores/descontos. Não altera os itens já publicados nem reabre registros. Teste node teste-monitor.mjs com SQLite e rede simulada.
+
+
+## Catálogo público de ofertas (v1.4.2)
+
+A página /ofertas é renderizada a cada visita diretamente a partir do histórico existente, sem login, chamadas a marketplaces ou envios ao Telegram. Mostra até 50 publicações reais, não vencidas, apenas com links curtos HTTPS dos domínios oficiais autorizados (meli.la, s.shopee.com.br e shope.ee). Itens sem validade explícita são exibidos por até 24 horas após a publicação; isso não confirma estoque, preço ou comissão. Não mostra simulações, agenda, falhas, diagnósticos, chaves ou dados privados. O catálogo não interfere no cron nem no modo PUBLICAR. O convite para o Telegram usa a campanha site-proprio existente. Não há contagem de compradores ou inscrições atribuídas à página. Teste: node teste-catalogo.mjs.

@@ -6,7 +6,8 @@ import {FluxoShopee} from "./fluxo-shopee.js";
 import {Divulgacao} from "./divulgacao.js";
 import {MonitorInscritos} from "./monitor.js";
 import {formatarOferta} from "./formato-oferta.js";
-const VERSION = "1.4.1";
+import {catalogo, paginaCatalogo} from "./catalogo-publico.js";
+const VERSION = "1.4.2";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -209,6 +210,10 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/catalogo-publico') {
+      if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
+      return paginaCatalogo(catalogo(this.sql),request.method);
+    }
     if (caminho === '/divulgacao-painel' && request.method==='GET')
       return Response.json({...this.divulgacao.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
     if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method);
@@ -284,6 +289,11 @@ const fila = env => env.FILA.get(env.FILA.idFromName('principal'));
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path === '/ofertas' || path === '/ofertas/') {
+      if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+      try {return await fila(env).fetch(new Request('https://interno/catalogo-publico',{method:request.method}));}
+      catch {return paginaCatalogo([],request.method,503);}
+    }
     if (path.startsWith('/r/')) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
       if(!/^\/r\/[a-z-]{1,40}$/.test(path))return new Response(null,{status:404});
