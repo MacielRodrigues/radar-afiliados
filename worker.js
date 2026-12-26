@@ -52,7 +52,7 @@ async function executarRadar(env) {
   return resultado;
 }
 
-const chaveAdmin = env => env.RADAR_ADMIN ?? env.Radar_admin_kay ?? env.RADAR_ADMIN_KAY;
+const chaveAdmin = env => env.RADAR_ADMIN ?? env.Radar_admin_key ?? env.RADAR_ADMIN_KEY;
 const ativo = env => env.PUBLICAR === "true" && !!env.TELEGRAM_BOT_TOKEN && !!chaveAdmin(env);
 
 function oferta(body) {

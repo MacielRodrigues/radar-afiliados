@@ -45,7 +45,7 @@ assert.deepEqual(dados.ofertas.map(x=>x.estado).sort(),['agendada','agendada','f
 console.log('OK',dados.totais);
 
 delete env.PUBLICAR;
-for (const nome of ['Radar_admin_kay','RADAR_ADMIN_KAY']) {
+for (const nome of ['Radar_admin_key','RADAR_ADMIN_KEY']) {
   env[nome]='alternativa';
   assert.equal((await api(null,'alternativa')).status,401);
   delete env.RADAR_ADMIN;
