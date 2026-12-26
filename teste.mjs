@@ -85,3 +85,13 @@ await fila.processar();
 assert.equal(chamadas,anterior);
 assert.equal((await (await api()).json()).ofertas.find(o=>o.titulo===lote.itens[0].titulo).estado,'simulada');
 console.log('OK lote Mercado Livre sem envio');
+
+import {lerCompartilhamento,preparar} from './public/mercado.js';
+const texto='🔍 Busque no aplicativo: ABC123-9XYZ\n\n🔗 Ou acesse o link:\nhttps://meli.la/AbC123';
+const rascunho=preparar(texto,'Produto','52,90','36,90','17');
+assert.match(rascunho.ganho,/6,27/);
+assert.match(rascunho.mensagem,/ABC123-9XYZ/);
+assert.ok(rascunho.linha.endsWith('https://meli.la/AbC123'));
+assert.throws(()=>lerCompartilhamento(texto+' https://example.invalid'));
+assert.throws(()=>preparar(texto,'Item','50','30','101'));
+assert.throws(()=>lerCompartilhamento('https://meli.la.evil.invalid/AbC'));

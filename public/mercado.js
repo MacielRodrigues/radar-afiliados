@@ -34,3 +34,32 @@ export function selecionar(texto, minimo, inicio) {
   itens.forEach((item,i)=>item.horario=new Date(inicio+i*900000).toISOString());
   return {itens,avisos};
 }
+
+export function lerCompartilhamento(texto) {
+  const urls = texto.match(/https?:\/\/\S+/gi) || [];
+  const codigos = texto.replace(urls[0], '').match(/\b[A-Z0-9]{6}-[A-Z0-9]{4}\b/g) || [];
+  if (urls.length !== 1 || !linkML(urls[0]) || codigos.length > 1)
+    throw Error('Cole o compartilhamento de um produto por vez com um único link https://meli.la/…');
+  return {link:urls[0], codigo:codigos[0] || ''};
+}
+
+export function preparar(texto,nome,antes,agora,taxa) {
+  const {link,codigo}=lerCompartilhamento(texto);
+  nome=nome.trim();
+  if (!nome || nome.length>120 || /[|\r\n]/.test(nome)) throw Error('Confira o nome do produto.');
+  const de=centavos(antes.trim()), por=centavos(agora.trim());
+  if (!por || por>=de) throw Error('Informe os dois preços com vírgula nos centavos e confira o desconto.');
+  const linha=[nome,antes.trim(),agora.trim(),link].join(' | ');
+  const {itens}=selecionar(linha,0,0);
+  if(!itens.length) throw Error('Confira os valores.');
+  let ganho='';
+  if(taxa.trim()){
+    if(!/^\d{1,3}([,.]\d{1,2})?$/.test(taxa.trim())) throw Error('Confira o percentual de comissão.');
+    const pontos=Math.round(Number(taxa.trim().replace(',','.'))*100);
+    if(pontos>10000) throw Error('A comissão máxima é 100%.');
+    ganho=moeda.format(Math.round(por*pontos/10000)/100);
+  }
+  const mensagem=[itens[0].titulo, codigo && 'Busque no Mercado Livre por '+codigo,
+    'Link de afiliado • Posso receber comissão',link].filter(Boolean).join('\n');
+  return {linha,mensagem,ganho};
+}

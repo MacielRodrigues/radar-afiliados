@@ -16,6 +16,7 @@ small{color:#94a3b8}
 button{background:#2563eb;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-size:16px;cursor:pointer}
 .valor{color:#4ade80;font-size:28px;font-weight:bold}
 textarea{resize:vertical;width:100%;font:inherit}input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
+summary{cursor:pointer;padding:12px 0;color:#93c5fd}#identificado{overflow-wrap:anywhere}#ganho{color:#86efac}
 </style>
 </head>
 <body>
@@ -27,6 +28,19 @@ textarea{resize:vertical;width:100%;font:inherit}input,textarea{display:block;wi
 <section class="card">
 <small>VERSÃO 1.3.0 · SIMULAÇÃO</small>
 <h2>Ofertas do Mercado Livre</h2>
+<details open>
+<summary>Colar mensagem do aplicativo</summary>
+<label>Texto compartilhado ou link curto<textarea id="share" rows="4" maxlength="3000"></textarea></label>
+<p id="identificado" role="status"></p>
+<label>Produto<input id="produto" maxlength="120"></label>
+<label>Preço anterior (R$)<input id="antes" inputmode="decimal"></label>
+<label>Preço atual (R$)<input id="agora" inputmode="decimal"></label>
+<label>Comissão em % (opcional)<input id="taxa" inputmode="decimal"></label>
+<button id="preparar">Ver rascunho</button>
+<article id="rascunho" aria-live="polite"></article>
+<p id="ganho"></p>
+<button hidden id="incluir">Adicionar ao lote local</button>
+</details>
 <p>Cole uma oferta por linha, com os campos separados por |. Use links curtos gerados na sua conta. Confira preços e comissão no Mercado Livre.</p>
 <label>Produto | preço anterior | preço atual | link
 <textarea id="lote" rows="4" maxlength="15000" placeholder="Fone | 199,90 | 149,90 | https://meli.la/…"></textarea></label>
@@ -114,6 +128,42 @@ prompt('Copie o link:','https://meli.la/15EmBsR');
 <script type="module">
 import { selecionar } from '/mercado.js';
 const campo = id=>document.getElementById(id);
+import {lerCompartilhamento,preparar} from '/mercado.js';
+let linha='';
+function resetar(){
+  linha='';
+  campo('rascunho').textContent=campo('ganho').textContent='';
+  campo('incluir').hidden=true;
+}
+for(const id of ['produto','antes','agora','taxa']) campo(id).oninput=resetar;
+campo('share').oninput=()=>{
+  resetar();
+  const texto=campo('share').value;
+  for(const id of ['produto','antes','agora','taxa']) campo(id).value='';
+  try {
+    const {link,codigo}=lerCompartilhamento(texto);
+    campo('identificado').textContent=[codigo,link].filter(Boolean).join(' · ');
+  } catch(e){ campo('identificado').textContent=texto.trim()?e.message:''; }
+};
+campo('preparar').onclick=()=>{
+  resetar();
+  try {
+    const dados=preparar(...['share','produto','antes','agora','taxa'].map(id=>campo(id).value));
+    linha=dados.linha;
+    campo('rascunho').textContent=dados.mensagem;
+    campo('ganho').textContent=dados.ganho?'Comissão estimada por venda elegível · '+dados.ganho:'';
+    campo('incluir').hidden=false;
+  }catch(e){campo('rascunho').textContent=e.message;}
+};
+campo('incluir').onclick=()=>{
+  const lote=campo('lote');
+  if (!linha || lote.disabled) return;
+  if(lote.value.trim().split('\n').length>=30){campo('ganho').textContent='Lote cheio.';return;}
+  lote.value=[lote.value.trim(),linha].filter(Boolean).join('\n');
+  limpar();
+  campo('incluir').hidden=true;
+  campo('retorno').textContent='Adicionado ao lote local. Nenhum envio realizado.';
+};
 const inicio=campo('inicio'), enviar=campo('importar');
 const agora = new Date(Math.ceil(Date.now()/900000)*900000);
 inicio.value=new Date(+agora-agora.getTimezoneOffset()*60000).toISOString().slice(0,16);
