@@ -1,4 +1,4 @@
-# Radar Afiliados 1.4.2
+# Radar Afiliados 1.4.3
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -63,3 +63,8 @@ MONITOR_INSCRITOS=true na produção e false em preview. O cron existente consul
 ## Catálogo público de ofertas (v1.4.2)
 
 A página /ofertas é renderizada a cada visita diretamente a partir do histórico existente, sem login, chamadas a marketplaces ou envios ao Telegram. Mostra até 50 publicações reais, não vencidas, apenas com links curtos HTTPS dos domínios oficiais autorizados (meli.la, s.shopee.com.br e shope.ee). Itens sem validade explícita são exibidos por até 24 horas após a publicação; isso não confirma estoque, preço ou comissão. Não mostra simulações, agenda, falhas, diagnósticos, chaves ou dados privados. O catálogo não interfere no cron nem no modo PUBLICAR. O convite para o Telegram usa a campanha site-proprio existente. Não há contagem de compradores ou inscrições atribuídas à página. Teste: node teste-catalogo.mjs.
+
+
+## Reposição e campanhas de catálogo (v1.4.3)
+
+O painel principal mostra um diagnóstico somente leitura da fila comercial autenticada: ofertas reais agendadas com validade útil, próximas 24 horas (inclui atrasadas), agenda atrasada, pendências sem validade útil, simulações e próxima agenda. Meta operacional inicial de seis ofertas em 24 horas, não garantia de publicação. O botão abre o cadastro em lote existente; links oficiais e confirmação continuam obrigatórios. Três campanhas manuais com acesso agregado levam ao catálogo público (/ofertas) por links próprios de WhatsApp, Instagram e site. Não alteram os cinco links anteriores, os destinos autorizados, o cron, as flags nem publicam mensagens. Métricas representam acessos, não clientes únicos. Testes: node teste-reposicao.mjs e node teste-divulgacao.mjs.

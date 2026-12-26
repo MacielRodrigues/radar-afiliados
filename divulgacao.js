@@ -8,7 +8,10 @@ const campanhas=[
   {id:'whatsapp-status',canal:'WhatsApp',publico:'Contatos que optaram por acompanhar ofertas',chamada:'🛒 Confira as ofertas do Radar Ofertas Brasil no Telegram. Você escolhe quando entrar e o que comprar.',acao:'Status próprio (sem disparos)'},
   {id:'instagram-bio',canal:'Instagram',publico:'Seguidores interessados em economia e compras',chamada:'💡 Gostou de descobrir ofertas? Acompanhe o Radar Ofertas Brasil no Telegram.',acao:'Bio e stories próprios'},
   {id:'site-proprio',canal:'Site',publico:'Leitores de páginas próprias sobre compras e economia',chamada:'📱 Veja ofertas selecionadas no nosso canal Radar Ofertas Brasil.',acao:'Link em página própria'},
-  {id:'facebook-proprio',canal:'Facebook',publico:'Seguidores de página própria ou grupos que permitam divulgação',chamada:'🔔 Conheça o Radar Ofertas Brasil no Telegram e acompanhe as ofertas quando quiser.',acao:'Página própria ou parceria autorizada'}
+  {id:'facebook-proprio',canal:'Facebook',publico:'Seguidores de página própria ou grupos que permitam divulgação',chamada:'🔔 Conheça o Radar Ofertas Brasil no Telegram e acompanhe as ofertas quando quiser.',acao:'Página própria ou parceria autorizada'},
+  {id:'catalogo-whatsapp',canal:'WhatsApp',publico:'Contatos que escolheram acompanhar ofertas',chamada:'Confira o catálogo atualizado do Radar Ofertas Brasil, sem precisar instalar nada.',acao:'Status próprio · catálogo',destino:'/ofertas'},
+  {id:'catalogo-instagram',canal:'Instagram',publico:'Seguidores interessados em compras e economia',chamada:'Veja os produtos publicados recentemente no nosso catálogo Radar Ofertas Brasil.',acao:'Bio e stories próprios · catálogo',destino:'/ofertas'},
+  {id:'catalogo-site',canal:'Site',publico:'Leitores de páginas próprias',chamada:'Confira as ofertas recentes do Radar Ofertas Brasil e visite as lojas pelos links oficiais.',acao:'Página própria · catálogo',destino:'/ofertas'}
 ];
 const texto=(c,link)=>c.chamada+'\n\n'+link+'\n\nPodemos receber comissão por compras elegíveis. Preços e disponibilidade podem mudar.';
 function basePublica(s){
@@ -42,10 +45,11 @@ export class Divulgacao {
       lider.canal+' tem mais acessos registrados ('+lider.cliques+'). Avalie a qualidade antes de priorizar; cliques não representam inscritos únicos ou vendas.'};
   }
   redirecionar(id,method){
-    if(!campanhas.some(c=>c.id===id))return new Response('Campanha não encontrada.',{status:404});
+    const campanha=campanhas.find(c=>c.id===id);
+    if(!campanha)return new Response('Campanha não encontrada.',{status:404});
     if(!['GET','HEAD'].includes(method))return new Response(null,{status:405});
     if(method==='GET')this.sql.exec('INSERT INTO divulgacao_cliques(campanha,total) VALUES(?,1) ON CONFLICT(campanha) DO UPDATE SET total=total+1',id);
-    return new Response(null,{status:302,headers:{Location:CANAL,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+    return new Response(null,{status:302,headers:{Location:campanha.destino||CANAL,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
   async executar(enviar=fetch,agora=Date.now()){
     if(!enabled(this.env))return {estado:'desativado',chamadas:0};

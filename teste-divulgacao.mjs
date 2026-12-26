@@ -17,7 +17,7 @@ const mock=async(url,opts)=>{
 assert.equal((await worker.fetch(req('/api/divulgacao','GET','errado'),env)).status,401);
 assert.equal((await worker.fetch(req('/api/divulgacao','POST'),env)).status,405);
 const inicial=await (await worker.fetch(req('/api/divulgacao'),env)).json();
-assert.equal(inicial.campanhas.length,5);assert.equal(inicial.automatico,false);
+assert.equal(inicial.campanhas.length,8);assert.equal(inicial.automatico,false);
 assert.equal((await fila.divulgacao.executar(mock)).chamadas,0);
 for(const method of ['GET','GET','HEAD']){
  const r=await worker.fetch(req('/r/instagram-bio',method),env);
@@ -25,8 +25,13 @@ for(const method of ['GET','GET','HEAD']){
 }
 assert.equal((await worker.fetch(req('/r/nao-existe'),env)).status,404);
 assert.equal((await worker.fetch(req('/r/instagram-bio','POST'),env)).status,405);
+for(const id of ['catalogo-whatsapp','catalogo-instagram','catalogo-site']){
+ const r=await worker.fetch(req('/r/'+id),env);
+ assert.equal(r.status,302);assert.equal(r.headers.get('Location'),'/ofertas');
+ const head=await worker.fetch(req('/r/'+id,'HEAD'),env);assert.equal(head.headers.get('Location'),'/ofertas');
+}
 const painel=await (await worker.fetch(req('/api/divulgacao'),env)).json();
-assert.equal(painel.cliques,2);assert.equal(painel.campanhas.find(x=>x.id==='instagram-bio').cliques,2);
+assert.equal(painel.cliques,5);assert.equal(painel.campanhas.find(x=>x.id==='instagram-bio').cliques,2);
 assert.equal(db.prepare('SELECT count(*) n FROM ofertas').get().n,0);
 env.DIVULGACAO_PUBLICAR='true';
 env.DIVULGACAO_TELEGRAM_CHAT_IDS='-1005761750533,@grupo,-1001234567890,-1001234567891';

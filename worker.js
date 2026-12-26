@@ -7,7 +7,8 @@ import {Divulgacao} from "./divulgacao.js";
 import {MonitorInscritos} from "./monitor.js";
 import {formatarOferta} from "./formato-oferta.js";
 import {catalogo, paginaCatalogo} from "./catalogo-publico.js";
-const VERSION = "1.4.2";
+import {reposicao} from "./reposicao.js";
+const VERSION = "1.4.3";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -278,6 +279,7 @@ export class Fila {
     return Response.json({
       ativo:ativo(this.env),
       resultadoLote,
+      reposicao:reposicao(this.sql,Date.now(),ativo(this.env)),
       totais:rows('SELECT estado,count(*) AS total FROM ofertas GROUP BY estado'),
       ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio,validade FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
     },{headers:{'Cache-Control':'no-store'}});

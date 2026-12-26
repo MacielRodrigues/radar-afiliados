@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import worker,{Fila} from './worker.js';
+import {reposicao} from './reposicao.js';
+const db=new DatabaseSync(':memory:');const sql={exec(q,...a){const rows=db.prepare(q).all(...a);return {toArray:()=>rows}}};
+const env={PUBLICAR:'true',TELEGRAM_BOT_TOKEN:'ficticio',RADAR_ADMIN:'teste'};
+const fila=new Fila({storage:{sql}},env);env.FILA={idFromName:x=>x,get:()=>fila};
+const now=Date.now(),h=3600000;
+assert.equal(reposicao(sql,now,true).estado,'sem_ofertas');
+let n=0;function add(estado,real,horario,validade){n++;db.prepare('INSERT INTO ofertas(titulo,link,estado,real_envio,horario,validade,atualizado) VALUES(?,?,?,?,?,?,?)').run('Item '+n,'https://meli.la/t'+n,estado,real,horario,validade,now);}
+add('agendada',1,now+h,now+2*h);
+add('agendada',1,now-h,null);
+add('agendada',1,now+25*h,null);
+add('agendada',1,now+h,now+h);
+add('agendada',1,now-h,now-1);
+add('agendada',0,now+h,null);
+add('publicada',1,now-h,null);
+add('cancelada',1,now+h,null);
+const r=reposicao(sql,now,true);
+assert.equal(r.pendentes,3);assert.equal(r.proximas24h,2);assert.equal(r.vencidasAgenda,1);assert.equal(r.semValidade,2);assert.equal(r.simulacoes,1);assert.equal(r.faltam,4);assert.equal(r.proxima,now-h);assert.equal(r.estado,'repor');
+assert.equal(reposicao(sql,now,false).estado,'publicacao_desativada');
+for(let i=0;i<4;i++)add('agendada',1,now+2*h,null);
+assert.equal(reposicao(sql,now,true).estado,'abastecida');
+const request=key=>new Request('https://local/api/ofertas',{headers:{Authorization:'Bearer '+key}});
+assert.equal((await worker.fetch(request('errada'),env)).status,401);
+const resposta=await worker.fetch(request('teste'),env);assert.equal(resposta.status,200);assert.equal((await resposta.json()).reposicao.faltam,0);
+assert.equal(db.prepare('SELECT count(*) n FROM ofertas').get().n,n);
+console.log('OK reposição: meta, prazo, fila real, simulações, expiração, autenticação, somente leitura.');

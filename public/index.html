@@ -31,6 +31,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
+<section id="reposicao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Reposição de ofertas</h3><p id="estoqueStatus" role="status"></p><p id="estoqueDetalhe"></p><button type="button" id="prepararLote">Preparar novo lote</button><small>Meta sugerida: 6 ofertas nas próximas 24 horas. Use somente links oficiais já gerados e revisados.</small></section>
 <form id="agenda">
 <label>Oferta e preço<input name="titulo" maxlength="240" required></label>
 <label>Link de afiliado HTTPS<input name="link" type="url" required></label>
@@ -38,7 +39,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <button id="salvar" disabled>Agendar</button>
 </form>
 <p id="aviso" role="alert"></p>
-<details class="card" style="border:1px solid #475569;padding:14px">
+<details id="detalhesLote" class="card" style="border:1px solid #475569;padding:14px">
 <summary>Agendar várias ofertas</summary>
 <p>Use links gerados no portal de afiliados. Insira uma oferta por linha: título | link oficial.</p>
 <form id="lote">
@@ -97,6 +98,7 @@ async function consultar(evento, acao=null){
     if(!res.ok) throw Error([400,401,409].includes(res.status)?await res.text():'Fila indisponível');
     const data = await res.json();
     modoAtual = data.ativo;
+    renderReposicao(data.reposicao);
     el('modo').textContent = (data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
       (data.totais.map(t=>t.estado+' '+t.total).join(' · ')||'Fila vazia');
     el('historico').replaceChildren(...data.ofertas.map(o=>{
@@ -125,9 +127,17 @@ async function consultar(evento, acao=null){
       el('aviso').textContent = 'Lote: '+data.resultadoLote.agendadas+' agendada(s), '+data.resultadoLote.duplicadas+' duplicada(s) ignorada(s).';
       el('lote').reset();
     } else if(enviar) el('aviso').textContent = 'Fila atualizada com sucesso.';
-  } catch(e){ el('aviso').textContent = e.message; modoAtual = null; }
+  } catch(e){ el('aviso').textContent = e.message; modoAtual = null; el('reposicao').hidden=true; }
   finally { ocupado = false; el('salvar').disabled = modoAtual === null; el('salvarLote').disabled = modoAtual === null; }
 }
+function renderReposicao(r){
+  if(!r){el('reposicao').hidden=true;return;}
+  el('reposicao').hidden=false;
+  const estados={publicacao_desativada:'Publicação real desativada',sem_ofertas:'Nenhuma oferta real válida para as próximas 24 horas',repor:'A fila precisa de reposição',abastecida:'Meta de ofertas atingida'};
+  el('estoqueStatus').textContent=estados[r.estado]+' · '+r.proximas24h+' / '+r.meta24h;
+  el('estoqueDetalhe').textContent='Sugestão: adicionar '+r.faltam+' oferta(s). Total real pendente: '+r.pendentes+'. Agenda atrasada: '+r.vencidasAgenda+'. Pendências sem validade útil: '+r.semValidade+'. Simulações: '+r.simulacoes+'. Próxima: '+(r.proxima==null?'nenhuma':new Date(r.proxima).toLocaleString('pt-BR'))+'.';
+}
+el('prepararLote').onclick=()=>{el('detalhesLote').open=true;el('itensLote').focus();};
 el('lote').onsubmit = evento=>{
   evento.preventDefault();
   try {
@@ -143,7 +153,7 @@ el('lote').onsubmit = evento=>{
 };
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
-el('chave').oninput = ()=>{ modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
+el('chave').oninput = ()=>{ el('reposicao').hidden=true; modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
 async function copiar(){
 try{
 await navigator.clipboard.writeText('https://meli.la/15EmBsR');
