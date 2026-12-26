@@ -1,5 +1,5 @@
 import { linkML, fotoValida, intervalo, proximaJanela } from "./public/mercado.js";
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const CHAT_ID = "-1005761750533";
 
 async function testarTelegram(env) {

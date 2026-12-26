@@ -27,12 +27,15 @@ img{max-width:100%;max-height:250px;display:block;margin:12px auto;border-radius
 </header>
 <main>
 <section class="card">
-<small>VERSÃO 1.4.0 · SIMULAÇÃO</small>
+<small>VERSÃO 1.5.0 · SIMULAÇÃO</small>
 <h2>Ofertas do Mercado Livre</h2>
 <details open>
 <summary>Colar mensagem do aplicativo</summary>
-<label>Texto compartilhado ou link curto<textarea id="share" rows="4" maxlength="3000"></textarea></label>
-<p id="identificado" role="status"></p>
+<label>Texto compartilhado ou link curto<textarea id="share" rows="4" maxlength="45000"></textarea></label>
+<small>Cole também os dados do produto. Para vários itens, separe as mensagens com --- em uma linha. Confira os valores antes de agendar.</small>
+<div class="par"><button id="exemplo">Testar exemplo</button><button id="extrair">Ler lote de mensagens</button></div>
+<label>Ou abrir mensagens de um arquivo .txt<input type="file" id="arquivo" accept=".txt,text/plain"></label>
+<p id="identificado" style="white-space:pre-line"  role="status"></p>
 <label>Produto<input id="produto" maxlength="120"></label>
 <label>Preço anterior (R$)<input id="antes" inputmode="decimal"></label>
 <label>Preço atual (R$)<input id="agora" inputmode="decimal"></label>
@@ -153,7 +156,7 @@ prompt('Copie o link:','https://meli.la/15EmBsR');
 <script type="module">
 import { selecionar, fotoValida, proximaJanela } from '/mercado.js';
 const campo = id=>document.getElementById(id);
-import {lerCompartilhamento,preparar} from '/mercado.js';
+import {extrairOferta,importarMensagens,preparar} from '/mercado.js';
 let linha='';
 function resetar(){
   linha='';
@@ -166,9 +169,52 @@ campo('share').oninput=()=>{
   const texto=campo('share').value;
   for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).value='';
   try {
-    const {link,codigo}=lerCompartilhamento(texto);
-    campo('identificado').textContent=[codigo,link].filter(Boolean).join(' · ');
+    if(/^[-]{3,}\s*$/m.test(texto)){
+      campo('identificado').textContent='Use “Ler lote de mensagens” para analisar vários produtos.';
+      return;
+    }
+    const dados=extrairOferta(texto);
+    const {link,codigo}=dados;
+    for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).value=dados[id];
+    campo('identificado').textContent=[codigo,link].filter(Boolean).join(' · ')+
+      (dados.produto && dados.agora && dados.antes?' · Confira os dados lidos.':' · Complete os campos ausentes.');
   } catch(e){ campo('identificado').textContent=texto.trim()?e.message:''; }
+};
+campo('exemplo').onclick=()=>{
+  if(campo('share').value.trim() && !confirm('Substituir a mensagem atual pelo exemplo fictício?')) return;
+  campo('share').value='Produto: Fone de exemplo\nDe R$ 199,90 por R$ 139,90\nNota: 4,8\nComissão: 9%\nhttps://meli.la/ExemploFicticio';
+  campo('share').oninput();
+  campo('preparar').click();
+};
+campo('arquivo').onchange=async e=>{
+  const arquivo=e.target.files[0];
+  if(!arquivo) return;
+  e.target.value='';
+  try {
+    if(arquivo.size>45000) throw Error('Use arquivo de até 45 KB.');
+    const texto=await arquivo.text();
+    if(campo('share').value.trim() && !confirm('Substituir a mensagem atual pelo conteúdo do arquivo?')) return;
+    campo('share').value=texto;
+    campo('share').oninput();
+  }catch(e){campo('identificado').textContent=e.message;}
+};
+campo('extrair').onclick=()=>{
+  const lote=campo('lote'), aviso=campo('identificado');
+  if(lote.disabled) return;
+  try {
+    const {linhas,avisos}=importarMensagens(campo('share').value);
+    const existentes=lote.value.trim()?lote.value.trim().split('\n'):[];
+    const links=new Set(existentes.map(l=>l.split('|')[3]?.trim()));
+    const novas=linhas.filter(l=>!links.has(l.split('|')[3].trim()));
+    const resultado=[...existentes,...novas].join('\n');
+    if(existentes.length+novas.length>30 || resultado.length>lote.maxLength)
+      throw Error('O lote ultrapassa o limite. Divida a importação.');
+    if(novas.length){
+      lote.value=resultado;
+      campo('analisar').click();
+    }
+    aviso.textContent=[novas.length+' adicionadas ao lote local · '+(linhas.length-novas.length)+' já presentes.',...avisos].join('\n');
+  }catch(e){aviso.textContent=e.message;}
 };
 campo('preparar').onclick=()=>{
   resetar();

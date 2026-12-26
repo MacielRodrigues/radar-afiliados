@@ -1,4 +1,4 @@
-# Radar Afiliados 1.4.0
+# Radar Afiliados 1.5.0
 
 O Worker usa o cron de 30 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -25,3 +25,15 @@ O cron verifica a fila a cada meia hora. Das 7h às 22h30 de Brasília (UTC−3)
 A seleção do lote usa os mínimos de 20% de desconto, nota 4,5 e 5% de comissão, ajustáveis no painel. Para aceitar linhas antigas sem comissão ou nota, zere os mínimos correspondentes. A maior porcentagem de desconto vem primeiro. O desempate considera ganho estimado e depois nota. O cadastro individual não usa esses filtros.
 
 Imagem opcional informada por URL HTTPS de subdomínio mlstatic.com. Use somente material autorizado. O painel permite visualizar a imagem antes da inclusão. Quando o envio estiver habilitado, o cadastro individual com imagem usará sendPhoto com legenda. O lote do Mercado Livre permanece exclusivo para simulação. Sem verificação automática de estoque, comissão ou expiração.
+
+## Importação local 1.5
+
+Cole texto ou abra um .txt UTF-8 de até 45 KB. Cada mensagem deve conter um link meli.la. Use uma linha com --- entre mensagens. Clique em Ler lote de mensagens para mesclar até 30 ofertas com o lote local. A leitura não agenda nada. Campos reconhecidos no exemplo fictício abaixo.
+
+    Produto: Fone de exemplo
+    De R$ 199,90 por R$ 139,90
+    Nota: 4,8
+    Comissão: 9%
+    https://meli.la/ExemploFicticio
+
+Com apenas link e código, complete o produto e os preços no formulário individual. Confira os valores extraídos. A leitura é baseada em padrões de texto e não consulta a loja. A imagem opcional de mlstatic.com é carregada ao visualizar o rascunho. Links repetidos não são adicionados novamente pelo importador.

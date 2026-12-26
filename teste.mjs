@@ -161,3 +161,18 @@ assert.equal(pagina.ofertas.length,1);
 assert.equal(pagina.ofertas[0].titulo,'0');
 assert.equal(pagina.ofertas[0].foto,'');
 console.log('OK migração e histórico de 51 registros');
+
+import {extrairOferta,importarMensagens} from './public/mercado.js';
+const exemplo='Produto: Fone\nDe R$ 1.000,00 por R$ 700,00\nNota 4,8\nGanhos extras 17%\n'+texto;
+assert.equal(extrairOferta(texto).produto,'');
+assert.equal(extrairOferta(exemplo).taxa,'17');
+assert.equal(extrairOferta(exemplo+'\n'+foto).foto,foto);
+assert.equal(extrairOferta(texto+'\n12x de R$ 30,00 • 20% OFF').antes,'');
+assert.equal(extrairOferta(texto+'\n20% OFF').taxa,'');
+assert.equal(extrairOferta(exemplo+'\nPor R$ 60,00').agora,'');
+const importacao=importarMensagens([exemplo,exemplo,texto.replace('AbC123','Outro')].join('\n---\n'));
+assert.equal(importacao.linhas.length,1);
+assert.equal(importacao.avisos.length,2);
+assert.equal(selecionar(importacao.linhas[0],20,0,{nota:4.5,taxa:5}).itens[0].desconto,30);
+assert.throws(()=>importarMensagens(Array(31).fill(exemplo).join('\n---\n')));
+console.log('OK importação local de mensagens');

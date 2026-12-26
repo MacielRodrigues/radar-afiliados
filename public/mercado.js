@@ -47,10 +47,13 @@ export function selecionar(texto, minimo, inicio, filtros={nota:0, taxa:0}) {
 
 export function lerCompartilhamento(texto) {
   const urls = texto.match(/https?:\/\/\S+/gi) || [];
-  const codigos = texto.replace(urls[0], '').match(/\b[A-Z0-9]{6}-[A-Z0-9]{4}\b/g) || [];
-  if (urls.length !== 1 || !linkML(urls[0]) || codigos.length > 1)
+  const links=urls.filter(linkML);
+  if (urls.filter(fotoValida).length>1 || urls.some(u=>!fotoValida(u) && !linkML(u)))
+    throw Error('Use apenas um link meli.la e, opcionalmente, uma imagem de mlstatic.com.');
+  const codigos = texto.replace(/https?:\/\/\S+/gi,'').match(/\b[A-Z0-9]{6}-[A-Z0-9]{4}\b/g) || [];
+  if (links.length !== 1 || codigos.length > 1)
     throw Error('Cole o compartilhamento de um produto por vez com um único link https://meli.la/…');
-  return {link:urls[0], codigo:codigos[0] || ''};
+  return {link:links[0], codigo:codigos[0] || ''};
 }
 
 export function preparar(texto,nome,antes,agora,taxa) {
@@ -90,4 +93,38 @@ export function fotoValida(url) {
     return u.protocol==='https:' && !u.username && !u.password && !u.port &&
       u.hostname.endsWith('.mlstatic.com') && url.length<=1024;
   } catch {return false;}
+}
+
+// Apenas valores explícitos. Preço parcelado e porcentagem OFF não indicam comissão.
+export function extrairOferta(texto) {
+  const {link,codigo}=lerCompartilhamento(texto);
+  const corpo=texto.replace(/\b\d+\s*x\s*de\s*R\$\s*[\d.,]+/gi,'').replace(/https?:\/\/\S+/gi,'').replace(/[*~_]/g,'').replace(/\r/g,'');
+  function unico(regex) {
+    const opcoes=[...new Set(Array.from(corpo.matchAll(regex),m=>m[1].trim()))];
+    return opcoes.length===1 ? opcoes[0] : '';
+  }
+  const produto=unico(/^\s*(?:produto|nome|item)\s*:\s*([^\n|]{1,120})$/gim);
+  const antes=unico(/\b(?:de|preço anterior)\s*:?\s*R\$\s*([\d.,]+)(?![\d.,])/gi);
+  const agora=unico(/\b(?:por|agora|preço atual|à vista)\s*:?\s*R\$\s*([\d.,]+)(?![\d.,])/gi);
+  const taxa=unico(/\b(?:comissão|ganhos?(?: extras?)?)\s*:?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gi);
+  const nota=unico(/(?:\bnota|\bavaliação|[★⭐])\s*:?\s*([0-5](?:[.,]\d{1,2})?)(?![\d.,])/gi);
+  const foto=(texto.match(/https?:\/\/\S+/gi)||[]).find(fotoValida)||'';
+  return {link,codigo,produto,antes,agora,taxa,nota,foto};
+}
+
+export function importarMensagens(texto) {
+  const blocos=texto.trim().split(/^[ \t]*---+[ \t]*\r?$/m);
+  if(!texto.trim() || blocos.length>30) throw Error('Use de 1 a 30 mensagens separadas por --- em uma linha.');
+  const linhas=[], avisos=[], vistos=new Set();
+  blocos.forEach((bloco,i)=>{
+    try {
+      const o=extrairOferta(bloco);
+      if(vistos.has(o.link)) throw Error('Link repetido.');
+      const {linha}=preparar(bloco,o.produto,o.antes,o.agora,o.taxa);
+      if(o.nota && Number(o.nota.replace(',','.'))>5) throw Error('Confira a nota.');
+      vistos.add(o.link);
+      linhas.push([linha,o.taxa,o.nota,o.foto].join(' | '));
+    } catch(e) { avisos.push('Mensagem '+(i+1)+' · '+e.message); }
+  });
+  return {linhas,avisos};
 }
