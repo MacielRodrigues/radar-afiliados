@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Afiliados</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:white;font-family:Arial,sans-serif}
+header{padding:24px;background:#172554}
+main{padding:20px;max-width:800px;margin:auto}
+.card{background:#1e293b;padding:20px;border-radius:16px;margin-bottom:15px}
+h1,h2{margin-top:0}
+small{color:#94a3b8}
+button{background:#2563eb;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-size:16px;cursor:pointer}
+.valor{color:#4ade80;font-size:28px;font-weight:bold}
+input{display:block;width:100%;margin:6px 0 16px;padding:12px;background:#0f172a;color:white;border:1px solid #64748b;border-radius:8px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #475569;overflow-wrap:anywhere;white-space:pre-line;line-height:1.6}#modo{color:#86efac}
+</style>
+</head>
+<body>
+<header>
+<h1>Radar Afiliados</h1>
+<small>Painel de gerenciamento</small>
+</header>
+<main>
+<section class="card">
+<h2>Fila de divulgação</h2>
+<p>Uma oferta a cada 15 minutos. Simulações ficam no histórico e não serão enviadas.</p>
+<label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
+<button id="atualizar">Atualizar histórico e modo</button>
+<p id="modo" role="status">Consulte o modo antes de agendar.</p>
+<form id="agenda">
+<label>Oferta e preço<input name="titulo" maxlength="240" required></label>
+<label>Link de afiliado HTTPS<input name="link" type="url" required></label>
+<label>Data e hora local<input name="horario" type="datetime-local" required></label>
+<button id="salvar" disabled>Agendar</button>
+</form>
+<p id="aviso" role="alert"></p>
+<h3>Últimas 50 atualizações</h3>
+<div id="historico"></div>
+</section>
+<div class="card">
+<h2>Catálogo original</h2>
+</div>
+<div class="card">
+<h2>Meus produtos</h2>
+<h3>JBL Wave Buds 2</h3>
+<p>Preço cadastrado: R$ 309,00</p>
+<p>Comissão cadastrada: 9%</p>
+<p>Ganho estimado por venda:</p>
+<div class="valor">R$ 27,81</div>
+<br>
+<button onclick="copiar()">Copiar link de afiliado</button>
+</div>
+<div class="card">
+</div>
+</main>
+<script>
+const el = id => document.getElementById(id);
+async function consultar(evento){
+  evento.preventDefault();
+  const form = el('agenda');
+  const inserir = evento.type === 'submit';
+  const dados = Object.fromEntries(new FormData(form));
+  el('salvar').disabled = true;
+  el('aviso').textContent = '';
+  try {
+    if(inserir) dados.horario = new Date(dados.horario).toISOString();
+    const res = await fetch('/api/ofertas',{
+      method: inserir?'POST':'GET',
+      headers:{Authorization:'Bearer '+el('chave').value},
+      body: inserir?JSON.stringify(dados):undefined
+    });
+    if(!res.ok) throw Error([400,401,409].includes(res.status)?await res.text():'Fila indisponível');
+    const data = await res.json();
+    el('modo').textContent = (data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
+      (data.totais.map(t=>t.estado+' '+t.total).join(' · ')||'Fila vazia');
+    el('historico').replaceChildren(...data.ofertas.map(o=>{
+      const linha = document.createElement('article');
+      linha.textContent = o.titulo+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
+        '\nAtualização '+new Date(o.atualizado).toLocaleString('pt-BR')+' '+(o.erro||'');
+      return linha;
+    }));
+    if(inserir) form.reset();
+    el('salvar').disabled = false;
+  } catch(e){ el('aviso').textContent = e.message; el('salvar').disabled = true; }
+}
+el('agenda').onsubmit = consultar;
+el('atualizar').onclick = consultar;
+async function copiar(){
+try{
+await navigator.clipboard.writeText('https://meli.la/15EmBsR');
+alert('Link copiado!');
+}catch(e){
+prompt('Copie o link:','https://meli.la/15EmBsR');
+}
+}
+</script>
+</body>
+</html>

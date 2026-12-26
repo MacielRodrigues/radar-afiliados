@@ -2,14 +2,22 @@
 {
   "name": "radar-afiliados",
   "main": "worker.js",
+  "keep_vars": true,
+  "vars": {"PUBLICAR": "false"},
   "compatibility_date": "2026-12-25",
   "assets": {
-    "directory": "./",
+    "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": true
   },
   "triggers": {
     "crons": ["*/15 * * * *"]
+  },
+  "durable_objects": {"bindings":[{"name":"FILA","class_name":"Fila"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Fila"]}],
+  "previews": {
+    "vars": {"PUBLICAR": "false"},
+    "durable_objects": {"bindings": [{"name": "FILA", "class_name": "Fila"}]}
   },
   "observability": {
     "enabled": true
