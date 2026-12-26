@@ -1,7 +1,17 @@
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
+// Lote único aprovado pelo operador para o canal já vinculado.
+const LOTE_ID = 'lote-comercial-2026-12-26';
+const LOTE_VALIDADE = Date.parse('2026-12-27T02:59:59Z');
+const LOTE_INICIO = Date.parse('2026-12-26T12:32:00Z');
+const LOTE_COMERCIAL = [
+  ['Kit 10 cuecas boxer Polo Wear — confira o preço atual','https://meli.la/2SPFKBL'],
+  ['Compressor de ar portátil VERUNTO — confira o preço atual','https://meli.la/1H9ESfo'],
+  ['Carregador de bateria automotiva Woosh — confira o preço atual','https://meli.la/1R2mBJa']
+];
+const LOTE_LINKS = LOTE_COMERCIAL.map(x=>x[1]);
 
 async function testarTelegram(env) {
   if (!env.TELEGRAM_BOT_TOKEN) {
@@ -97,6 +107,28 @@ export class Fila {
     this.sql.exec("CREATE TABLE IF NOT EXISTS diagnosticos(id TEXT PRIMARY KEY, estado TEXT, atualizado INTEGER)");
   }
 
+  statusLoteComercial() {
+    const linhas = this.sql.exec("SELECT estado, count(*) AS total FROM ofertas WHERE link IN (?,?,?) GROUP BY estado",...LOTE_LINKS).toArray();
+    const marcado = this.sql.exec("SELECT estado FROM diagnosticos WHERE id=?", LOTE_ID).toArray()[0];
+    const proxima = this.sql.exec("SELECT min(horario) AS horario FROM ofertas WHERE link IN (?,?,?) AND estado='agendada'",...LOTE_LINKS).toArray()[0]?.horario;
+    return Response.json({versao:VERSION, modo:ativo(this.env)?'produção':'teste', lote:marcado?.estado || 'pendente',
+      total:linhas.reduce((n,x)=>n+x.total,0), estados:linhas, proximaProgramada:proxima ? new Date(proxima).toISOString() : null},{headers:{'Cache-Control':'no-store'}});
+  }
+
+  cadastrarLoteComercial(now=Date.now()) {
+    if (!ativo(this.env) || now<LOTE_INICIO || now+60*60000>=LOTE_VALIDADE) return false;
+    if (this.sql.exec("SELECT id FROM diagnosticos WHERE id=?",LOTE_ID).toArray().length) return false;
+    // Uma única instrução SQL atômica para cadastrar os três links autorizados.
+    const valores = LOTE_COMERCIAL.flatMap(([titulo,link],i)=>[titulo,link,now+i*30*60000,now,LOTE_VALIDADE]);
+    this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio,validade)
+      VALUES(?,?,?,?,1,?),(?,?,?,?,1,?),(?,?,?,?,1,?)
+      ON CONFLICT(link) DO NOTHING`,...valores);
+    // Se houver interrupção entre as duas instruções, a unicidade dos links
+    // evita novo cadastro. Ofertas canceladas, publicadas ou incertas não são reabertas.
+    this.sql.exec("INSERT INTO diagnosticos(id,estado,atualizado) VALUES(?,'cadastrado',?) ON CONFLICT(id) DO NOTHING",LOTE_ID,now);
+    return true;
+  }
+
   statusTesteReal() {
     const row = this.sql.exec("SELECT estado,atualizado FROM diagnosticos WHERE id=?", TESTE_REAL_ID).toArray()[0];
     const estado = row?.estado === 'iniciado' && Date.now()-row.atualizado > 60000 ? 'incerta' : (row?.estado || 'pendente');
@@ -134,7 +166,10 @@ export class Fila {
     const item = sql.exec(`UPDATE ofertas SET estado=CASE WHEN real_envio AND ? THEN 'enviando' ELSE 'simulada' END, atualizado=?, tentativas=tentativas+real_envio*?
       WHERE id=(SELECT id FROM ofertas WHERE estado='agendada' AND horario<=?
       AND NOT EXISTS (SELECT 1 FROM ofertas WHERE estado='enviando')
-      ORDER BY horario,id LIMIT 1) RETURNING *`, +publicar, now, +publicar, now).toArray()[0];
+      AND (link NOT IN (?,?,?) OR NOT EXISTS (SELECT 1 FROM ofertas AS anterior
+        WHERE anterior.link IN (?,?,?) AND anterior.estado IN ('publicada','incerta')
+        AND anterior.atualizado>?))
+      ORDER BY horario,id LIMIT 1) RETURNING *`, +publicar, now, +publicar, now, ...LOTE_LINKS, ...LOTE_LINKS, now-30*60000).toArray()[0];
     if (!item) return;
     const text = item.titulo + "\n\nLink de afiliado • Posso receber comissão\n" + item.link;
     if (item.estado === 'simulada') return;
@@ -164,8 +199,10 @@ export class Fila {
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
     if (caminho === '/teste-real-status') return this.statusTesteReal();
+    if (caminho === '/lote-comercial-status') return this.statusLoteComercial();
     if (caminho === '/cron') {
-      if (!(await this.testeRealUmaVez())) await this.processar();
+      this.cadastrarLoteComercial();
+      await this.processar();
       return new Response(null,{status:204});
     }
     let resultadoLote;
@@ -230,6 +267,11 @@ export default {
       robo:'Radar Afiliados', versao:VERSION, servidor:'online',
       modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env)
     });
+    if (path === '/api/lote-comercial-status') {
+      if (request.method !== 'GET') return new Response(null,{status:405});
+      try { return await fila(env).fetch(new Request('https://interno/lote-comercial-status')); }
+      catch { return new Response('Fila indisponível.',{status:503}); }
+    }
     if (path === '/api/teste-real-status') {
       if (request.method !== 'GET') return new Response(null,{status:405});
       try { return await fila(env).fetch(new Request('https://interno/teste-real-status')); }

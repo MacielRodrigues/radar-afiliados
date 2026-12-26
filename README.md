@@ -1,4 +1,4 @@
-# Radar Afiliados 1.3.0
+# Radar Afiliados 1.3.1
 
 O Worker usa o cron existente de 15 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -18,3 +18,8 @@ A versão 1.2.2 envia uma única mensagem de diagnóstico no canal configurado n
 ## Cadastro em lote de links oficiais (v1.3.0)
 
 O Mercado Livre não disponibiliza API oficial de afiliados. Gere links no portal autorizado e cole até 20 linhas no painel, no formato título | link. A fila valida os domínios do Mercado Livre, ignora duplicados, agenda no intervalo informado (mínimo 15 minutos) e expira pendências quando chegar a validade informada. O título, preço e atribuição de comissão não são verificados automaticamente; confirme antes de cadastrar. A validade deve ser posterior ao último horário de agenda e de até sete dias. O cadastro real requer confirmação explícita. Não altera o modo PUBLICAR nem o diagnóstico único já realizado. O envio opera no cron de 15 minutos, sujeito a atrasos e fila anterior.
+
+
+## Lançamento comercial de 26/12/2026
+
+O operador vinculou o canal público Radar Ofertas Brasil ao perfil de afiliado e autorizou os três links oficiais do lote inaugural. PUBLICAR foi ativado na configuração de produção (preview continua em teste). O próximo cron cadastra o lote uma única vez, se dentro da janela de 26/12, com 30 minutos entre horários e validade no fim do dia de Brasília. A fila não reabre links duplicados ou cancelados e pode atrasar os envios para preservar o intervalo mínimo. Consulte /api/lote-comercial-status para acompanhar estados sem expor a chave do painel. O diagnóstico aprovado não é mais executado pelo cron. A coleta e geração de novos links continuam manuais.
