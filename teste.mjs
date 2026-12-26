@@ -176,3 +176,67 @@ assert.equal(importacao.avisos.length,2);
 assert.equal(selecionar(importacao.linhas[0],20,0,{nota:4.5,taxa:5}).itens[0].desconto,30);
 assert.throws(()=>importarMensagens(Array(31).fill(exemplo).join('\n---\n')));
 console.log('OK importação local de mensagens');
+
+const catalogo=(categoria,key='teste')=>worker.fetch(new Request('https://local/api/catalogo',{
+  method:categoria===undefined?'GET':'POST',headers:{Authorization:'Bearer '+key},
+  body:categoria===undefined?undefined:JSON.stringify({categoria})
+}),env);
+assert.equal((await catalogo('MLB123','errada')).status,401);
+assert.equal((await catalogo('../')).status,400);
+assert.equal((await (await catalogo('MLB123')).json()).configurada,false);
+env.MELI_ACCESS_TOKEN='token-ficticio';
+let pedidos=0;
+globalThis.fetch=async(url,opts)=>{
+  pedidos++;
+  assert.ok(url.startsWith('https://api.mercadolibre.com/'));
+  assert.equal(opts.headers.Authorization,'Bearer token-ficticio');
+  if(url.includes('/highlights/'))return Response.json({content:[
+    {type:'ITEM',id:'MLB100',position:1},{type:'ITEM',id:'MLB100'},
+    {type:'PRODUCT',id:'MLB101'},{type:'USER_PRODUCT',id:'MLBU102'},
+    {type:'ITEM',id:'MLB103'}]});
+  const id=url.split('/').pop();
+  return Response.json({id,title:'Produto',currency_id:'BRL',price:90,original_price:110,
+    available_quantity:id==='MLB103'?0:1,status:'active'});
+};
+const antesDaBusca=fila.sql.exec('SELECT COUNT(*) AS n FROM ofertas').toArray()[0].n;
+await fila.capturar();
+const fonte=await (await catalogo()).json();
+assert.equal(fonte.itens.length,3);
+assert.equal(fonte.itens[0].preco,90);
+assert.ok(!JSON.stringify(fonte).includes(env.MELI_ACCESS_TOKEN));
+await fila.capturar();
+assert.equal(pedidos,5);
+tempo+=21600000;
+await controle(true);
+await fila.capturar();
+assert.equal(pedidos,5);
+await controle(false);
+globalThis.fetch=async()=>new Response('segredo',{status:401});
+await fila.capturar();
+assert.match(fila.fonte().erro,/expirada/);
+assert.equal(fila.fonte().itens.length,3);
+assert.equal(fila.sql.exec('SELECT COUNT(*) AS n FROM ofertas').toArray()[0].n,antesDaBusca);
+await catalogo('');
+assert.equal(fila.fonte().categoria,'');
+console.log('OK catálogo simulado, pausa, expiração e isolamento da fila');
+
+import {buscarAutorizado} from './captura.js';
+const oauth={MELI_CLIENT_ID:'fake',MELI_CLIENT_SECRET:'local',MELI_REFRESH_TOKEN:'r0'};
+let renovacoes=0;
+globalThis.fetch=async (url,opts)=>{
+  if(url.endsWith('/oauth/token')){
+    assert.equal(opts.body.get('refresh_token'),'r'+renovacoes);
+    renovacoes++;
+    return Response.json({access_token:'a'+renovacoes,refresh_token:'r'+renovacoes,expires_in:21600});
+  }
+  assert.equal(opts.headers.Authorization,'Bearer a'+renovacoes);
+  return Response.json({content:[]});
+};
+await buscarAutorizado('MLB123',oauth,sql);
+await buscarAutorizado('MLB123',oauth,sql);
+assert.equal(renovacoes,1);
+tempo+=21600001;
+await buscarAutorizado('MLB123',oauth,sql);
+assert.equal(renovacoes,2);
+assert.ok(!JSON.stringify(fila.fonte()).includes('r2'));
+console.log('OK renovação OAuth simulada');

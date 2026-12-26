@@ -27,8 +27,18 @@ img{max-width:100%;max-height:250px;display:block;margin:12px auto;border-radius
 </header>
 <main>
 <section class="card">
-<small>VERSÃO 1.5.0 · SIMULAÇÃO</small>
+<small>VERSÃO 1.6.0 · SIMULAÇÃO</small>
 <h2>Ofertas do Mercado Livre</h2>
+<details>
+<summary>Descobrir mais vendidos · Mercado Livre</summary>
+<p>Revise até cinco produtos a cada seis horas. A consulta usa a chave do painel abaixo e exige autorização da API no servidor. Pausar a fila também pausa as buscas.</p>
+<label>Categoria do Brasil<input id="categoria" placeholder="Exemplo de ID: MLB432825" maxlength="15"></label>
+<button id="buscar">Salvar categoria e consultar</button>
+<div class="par"><button id="verFonte">Ver resultados salvos</button><button id="desligar">Desligar busca</button></div>
+<button id="amostra">Testar com produto fictício</button>
+<p id="estadoFonte" role="status"></p>
+<div id="candidatos"></div>
+</details>
 <details open>
 <summary>Colar mensagem do aplicativo</summary>
 <label>Texto compartilhado ou link curto<textarea id="share" rows="4" maxlength="45000"></textarea></label>
@@ -156,6 +166,70 @@ prompt('Copie o link:','https://meli.la/15EmBsR');
 <script type="module">
 import { selecionar, fotoValida, proximaJanela } from '/mercado.js';
 const campo = id=>document.getElementById(id);
+const moeda = n=>n==null?'':n.toFixed(2).replace('.',',');
+function mostrarFonte(dados){
+  const lista=campo('candidatos');
+  lista.replaceChildren();
+  if(!dados.demo) campo('categoria').value=dados.categoria;
+  campo('estadoFonte').textContent=dados.demo?'Demonstração local · dados fictícios':
+    [!dados.categoria?'Busca desligada':dados.categoria,
+     !dados.configurada?'Autorização da API pendente':null,
+     dados.pausada?'Fila pausada':null,dados.buscando?'Buscando':dados.erro,
+     dados.sucesso?'Última coleta em '+new Date(dados.sucesso).toLocaleString('pt-BR'):null,
+     dados.falhas?dados.falhas+' itens sem detalhes':null,
+     dados.itens?.length===0?'Nenhum produto disponível':null].filter(Boolean).join(' · ');
+  for(const item of dados.itens||[]){
+    const bloco=document.createElement('article');
+    bloco.textContent=(item.posicao?'#'+item.posicao+' · ':'')+item.nome+'\n'+item.id+' · '+
+      (item.preco?'R$ '+moeda(item.preco):'Verifique o preço na loja');
+    const usar=document.createElement('button');
+    usar.textContent='Preparar com meu link';
+    usar.onclick=()=>{
+      const entrada=campo('share');
+      if(entrada.value.trim() && !confirm('Substituir os dados do formulário individual?')) return;
+      entrada.value='';
+      entrada.oninput();
+      campo('produto').value=item.nome;
+      campo('antes').value=moeda(item.anterior);
+      campo('agora').value=moeda(item.preco);
+      campo('foto').value=item.foto||'';
+      entrada.dataset.candidato='1';
+      campo('identificado').textContent='Cole o link de afiliado deste produto e confira os valores.';
+      entrada.closest('details').open=true;
+      entrada.focus();
+    };
+    bloco.append(usar);
+    lista.append(bloco);
+  }
+}
+campo('amostra').onclick=()=>mostrarFonte({demo:true,itens:[{id:'DEMO',nome:'Fone fictício',posicao:1,preco:139.90,anterior:199.90}]});
+async function fonte(categoria){
+  const aviso=campo('estadoFonte'), chave=campo('chave').value;
+  if(!chave){aviso.textContent='Informe a chave do painel deste ambiente na seção Fila de divulgação.';return;}
+  const botoes=['buscar','verFonte','desligar'].map(campo);
+  botoes.forEach(b=>b.disabled=true);
+  aviso.textContent='Consultando…';
+  try{
+    const r=await fetch('/api/catalogo',{method:categoria===undefined?'GET':'POST',
+      headers:{Authorization:'Bearer '+chave,'Content-Type':'application/json'},
+      body:categoria===undefined?undefined:JSON.stringify({categoria})});
+    if(!r.ok)throw Error([400,401,409,429].includes(r.status)?await r.text():'Catálogo indisponível');
+    const dados=await r.json();
+    if(chave===campo('chave').value)mostrarFonte(dados);
+  }catch(e){aviso.textContent=e.message;}
+  finally{botoes.forEach(b=>b.disabled=false);}
+}
+campo('buscar').onclick=()=>{
+  const cat=campo('categoria').value.trim().toUpperCase();
+  if(!cat){campo('estadoFonte').textContent='Informe o identificador da categoria.';return;}
+  fonte(cat);
+};
+campo('verFonte').onclick=()=>fonte();
+campo('desligar').onclick=()=>{if(confirm('Desligar a busca e limpar as sugestões salvas?')) fonte('');};
+campo('chave').addEventListener('input',()=>{
+  campo('candidatos').replaceChildren();
+  campo('estadoFonte').textContent='';
+});
 import {extrairOferta,importarMensagens,preparar} from '/mercado.js';
 let linha='';
 function resetar(){
@@ -167,6 +241,12 @@ for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).onin
 campo('share').oninput=()=>{
   resetar();
   const texto=campo('share').value;
+  if(campo("share").dataset.candidato && !texto.trim()) delete campo("share").dataset.candidato;
+  if(campo("share").dataset.candidato){
+    try{campo("identificado").textContent=extrairOferta(texto).link+" · Confira se corresponde ao produto.";}
+    catch{campo("identificado").textContent="Confira o link de afiliado.";}
+    return;
+  }
   for(const id of ['produto','antes','agora','taxa','nota','foto']) campo(id).value='';
   try {
     if(/^[-]{3,}\s*$/m.test(texto)){
@@ -182,6 +262,7 @@ campo('share').oninput=()=>{
 };
 campo('exemplo').onclick=()=>{
   if(campo('share').value.trim() && !confirm('Substituir a mensagem atual pelo exemplo fictício?')) return;
+  delete campo("share").dataset.candidato;
   campo('share').value='Produto: Fone de exemplo\nDe R$ 199,90 por R$ 139,90\nNota: 4,8\nComissão: 9%\nhttps://meli.la/ExemploFicticio';
   campo('share').oninput();
   campo('preparar').click();
@@ -194,6 +275,7 @@ campo('arquivo').onchange=async e=>{
     if(arquivo.size>45000) throw Error('Use arquivo de até 45 KB.');
     const texto=await arquivo.text();
     if(campo('share').value.trim() && !confirm('Substituir a mensagem atual pelo conteúdo do arquivo?')) return;
+    delete campo("share").dataset.candidato;
     campo('share').value=texto;
     campo('share').oninput();
   }catch(e){campo('identificado').textContent=e.message;}

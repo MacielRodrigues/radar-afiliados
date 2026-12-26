@@ -1,5 +1,6 @@
+import {buscarAutorizado,categoriaValida} from './captura.js';
 import { linkML, fotoValida, intervalo, proximaJanela } from "./public/mercado.js";
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 const CHAT_ID = "-1005761750533";
 
 async function testarTelegram(env) {
@@ -79,8 +80,49 @@ export class Fila {
     if (!this.sql.exec('PRAGMA table_info(ofertas)').toArray().some(c=>c.name==='foto'))
       this.sql.exec("ALTER TABLE ofertas ADD COLUMN foto TEXT DEFAULT ''");
     this.sql.exec('CREATE TABLE IF NOT EXISTS controle(id INTEGER PRIMARY KEY, pausa INTEGER, ultimo INTEGER)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS autorizacao(id INTEGER PRIMARY KEY,cliente TEXT,versao TEXT,acesso TEXT,renovacao TEXT,expira INTEGER)');
+    this.sql.exec("CREATE TABLE IF NOT EXISTS fonte(id INTEGER PRIMARY KEY,categoria TEXT,tentativa INTEGER,sucesso INTEGER,erro TEXT,resultado TEXT)");
+    this.sql.exec("INSERT OR IGNORE INTO fonte(id,categoria,resultado) VALUES(1,'','{}')");
     this.sql.exec('INSERT OR IGNORE INTO controle VALUES(1,0,-1)');
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
+  }
+
+  fonte(){
+    const {categoria,tentativa,sucesso,erro,resultado}=this.sql.exec('SELECT * FROM fonte').toArray()[0];
+    return {categoria,tentativa,sucesso,erro,configurada:!!(this.env.MELI_ACCESS_TOKEN || (this.env.MELI_CLIENT_ID && this.env.MELI_CLIENT_SECRET && this.env.MELI_REFRESH_TOKEN)),
+      ...JSON.parse(resultado)};
+  }
+
+  async capturar(manual=false){
+    const fonte=this.fonte(), agora=Date.now();
+    if(!fonte.configurada || !fonte.categoria || this.controle().pausa || this.buscando) return;
+    if(fonte.tentativa && agora-fonte.tentativa < (manual?60000:21600000)) return;
+    this.buscando=true;
+    this.sql.exec("UPDATE fonte SET tentativa=?,erro='Consulta interrompida'",agora);
+    try{
+      const dados=await buscarAutorizado(fonte.categoria,this.env,this.sql);
+      this.sql.exec('UPDATE fonte SET sucesso=?,erro=NULL,resultado=?',Date.now(),JSON.stringify(dados));
+    }catch(e){
+      const erro=({401:'Autorização expirada ou inválida',403:'Acesso negado pela API',404:'Categoria indisponível',429:'Limite de consultas atingido'})[e.status] || 'Não foi possível atualizar os produtos';
+      this.sql.exec('UPDATE fonte SET erro=?',erro);
+    }finally{this.buscando=false;}
+  }
+
+  async catalogo(request){
+    if(request.method==='POST'){
+      const dados=await request.json().catch(()=>null);
+      if(!dados || (dados.categoria!=='' && !categoriaValida(dados.categoria)))
+        return new Response('Informe uma categoria como MLB432825.',{status:400});
+      if(this.buscando) return new Response('Busca em curso.',{status:409});
+      const fonte=this.fonte();
+      if(dados.categoria && fonte.tentativa && Date.now()-fonte.tentativa<60000)
+        return new Response('Aguarde um minuto entre buscas.',{status:429});
+      if(fonte.categoria!==dados.categoria)
+        this.sql.exec("UPDATE fonte SET categoria=?,sucesso=NULL,erro=NULL,resultado='{}'",dados.categoria);
+      await this.capturar(true);
+    }
+    return Response.json({...this.fonte(),pausada:!!this.controle().pausa,buscando:!!this.buscando},
+      {headers:{'Cache-Control':'no-store'}});
   }
 
   controle() {
@@ -127,10 +169,11 @@ export class Fila {
 
   async fetch(request) {
     if (new URL(request.url).pathname === '/cron') {
-      await this.processar();
+      await Promise.all([this.processar(),this.capturar()]);
       return new Response(null,{status:204});
     }
     const url = new URL(request.url);
+    if (url.pathname === '/api/catalogo') return this.catalogo(request);
     if (url.pathname === '/api/controle') {
       if (request.method !== 'POST') return new Response(null,{status:405});
       const body=await request.json().catch(()=>null);
@@ -165,7 +208,7 @@ export default {
       modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env)
     });
     if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
-    if (path === "/api/controle" || path === "/api/ofertas" || path === "/api/mercado-simulacao") {
+    if (path === "/api/catalogo" || path === "/api/controle" || path === "/api/ofertas" || path === "/api/mercado-simulacao") {
       if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
         return new Response('Acesso negado. Confira a chave do painel.',{status:401});
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});

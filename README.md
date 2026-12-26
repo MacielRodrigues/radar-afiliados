@@ -1,4 +1,4 @@
-# Radar Afiliados 1.5.0
+# Radar Afiliados 1.6.0
 
 O Worker usa o cron de 30 minutos e um Durable Object SQLite no plano gratuito da Cloudflare, sujeito às cotas do plano. O deploy com wrangler.jsonc aplica a migração. Preserve TELEGRAM_BOT_TOKEN. O painel usa o primeiro segredo definido entre RADAR_ADMIN, Radar_admin_key e RADAR_ADMIN_KEY. Se nenhum existir, cadastre RADAR_ADMIN como segredo aleatório longo na Cloudflare. Use somente HTTPS. Mantenha PUBLICAR em false durante a validação.
 
@@ -37,3 +37,11 @@ Cole texto ou abra um .txt UTF-8 de até 45 KB. Cada mensagem deve conter um lin
     https://meli.la/ExemploFicticio
 
 Com apenas link e código, complete o produto e os preços no formulário individual. Confira os valores extraídos. A leitura é baseada em padrões de texto e não consulta a loja. A imagem opcional de mlstatic.com é carregada ao visualizar o rascunho. Links repetidos não são adicionados novamente pelo importador.
+
+## Descoberta por categoria (1.6)
+
+A [API de mais vendidos](https://developers.mercadolivre.com.br/pt_br/escolha-tipo-de-servico/mais-vendidos-no-mercado-livre) requer acesso autorizado. A participação no programa de afiliados não garante essa permissão. Confirme elegibilidade, custos e permissões no portal de desenvolvedores antes de ativar. A busca fica desligada sem categoria e autorização. Apenas o administrador pode configurar ou consultar /api/catalogo.
+
+Para um teste pontual use MELI_ACCESS_TOKEN como secret. Para operação contínua, use uma aplicação autorizada com acesso offline próprio e os secrets MELI_CLIENT_ID, MELI_CLIENT_SECRET e MELI_REFRESH_TOKEN. Siga o [OAuth oficial](https://developers.mercadolivre.com.br/pt_br/autenticacao-e-autorizacao). Não cole esses valores no chat, código ou painel. Nunca compartilhe o mesmo refresh token entre ambientes ou aplicativos. A autorização inicial é externa ao Radar. O modo contínuo tem prioridade e troca o token inicial no primeiro uso. Os tokens rotativos ficam no SQLite privado do Durable Object da fila, fora das respostas do painel. Ao reautorizar, substitua o refresh token e incremente MELI_AUTH_VERSION. Desligar a busca limpa as sugestões, sem revogar o acesso junto ao Mercado Livre.
+
+Salve uma categoria brasileira válida no painel. A cada seis horas o cron verifica o ranking dos 20 mais vendidos e tenta obter até cinco sugestões únicas. As consultas manuais têm intervalo mínimo de um minuto. O botão de pausa bloqueia novas consultas. Os dados da última coleta bem-sucedida são mantidos se a próxima consulta falhar. Não há coleta em segundo plano garantida em prévias da Cloudflare. Preços, fotos e estoque podem estar ausentes. Confira os dados na loja, gere seu link na Central de Afiliados e confirme se corresponde ao produto. Nenhuma sugestão entra automaticamente na fila.
