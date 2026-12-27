@@ -28,7 +28,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <section class="card">
 <h2>Fila de divulgação</h2>
 <p>Uma oferta a cada 15 minutos. Simulações não são enviadas. Para publicar depois, reagende explicitamente no modo real.</p>
-<label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
+<label id="chaveLabel">Chave do painel<input id="chave" type="password" autocomplete="off"></label><p id="sessaoInfo" role="status" hidden></p>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
 <section id="reposicao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Reposição de ofertas</h3><p id="estoqueStatus" role="status"></p><p id="estoqueDetalhe"></p><button type="button" id="prepararLote">Preparar novo lote</button><small>Meta sugerida: 6 ofertas nas próximas 24 horas. Use somente links oficiais já gerados e revisados.</small></section>
@@ -73,6 +73,21 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 const el = id => document.getElementById(id);
 let modoAtual = null;
 let ocupado = false;
+let perfilSessao = 'legacy';
+const podeEditar = ()=>['legacy','admin'].includes(perfilSessao);
+function headersPainel(){return {...(perfilSessao==='legacy'?{Authorization:'Bearer '+el('chave').value}:{}),'Content-Type':'application/json'};}
+async function iniciarSessao(){
+  try{
+    const r=await fetch('/api/sessao',{cache:'no-store'}); if(!r.ok)return;
+    const data=await r.json();
+    if(data.modo==='access'){
+      perfilSessao=data.perfil;
+      el('chave').value='';el('chaveLabel').hidden=true;
+      el('sessaoInfo').hidden=false;el('sessaoInfo').textContent='Sessão individual · '+perfilSessao;
+      if(!podeEditar()){el('agenda').hidden=true;el('detalhesLote').hidden=true;el('prepararLote').hidden=true;}
+    }
+  }catch{/* O servidor continua aplicando a autorização. */}
+}
 async function consultar(evento, acao=null){
   if(evento) evento.preventDefault();
   if(ocupado) return;
@@ -80,6 +95,7 @@ async function consultar(evento, acao=null){
   const inserir = evento?.type === 'submit';
   const dados = acao || Object.fromEntries(new FormData(form));
   const enviar = inserir || !!acao;
+  if(enviar&&!podeEditar())return;
   ocupado = true;
   el('salvar').disabled = true; el('salvarLote').disabled = true;
   el('aviso').textContent = '';
@@ -92,10 +108,10 @@ async function consultar(evento, acao=null){
     }
     const res = await fetch('/api/ofertas',{
       method: enviar?'POST':'GET',
-      headers:{Authorization:'Bearer '+el('chave').value,'Content-Type':'application/json'},
+      headers:headersPainel(),
       body: enviar?JSON.stringify(dados):undefined
     });
-    if(!res.ok) throw Error([400,401,409].includes(res.status)?await res.text():'Fila indisponível');
+    if(!res.ok) throw Error([400,401,403,409,429].includes(res.status)?await res.text():'Fila indisponível');
     const data = await res.json();
     modoAtual = data.ativo;
     renderReposicao(data.reposicao);
@@ -109,7 +125,7 @@ async function consultar(evento, acao=null){
         (o.validade ? '\nValidade '+new Date(o.validade).toLocaleString('pt-BR') : '')+
         (o.estado==='agendada' ? '\nModo do cadastro: '+(o.real_envio?'real':'simulação') : '');
       linha.append(detalhe);
-      if(o.estado==='agendada' || (['simulada','cancelada','falhou'].includes(o.estado) && (!o.validade || o.validade>Date.now()))){
+      if(podeEditar() && (o.estado==='agendada' || (['simulada','cancelada','falhou'].includes(o.estado) && (!o.validade || o.validade>Date.now())))){
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = o.estado==='agendada'?'Cancelar oferta':'Reagendar para agora';
@@ -128,7 +144,7 @@ async function consultar(evento, acao=null){
       el('lote').reset();
     } else if(enviar) el('aviso').textContent = 'Fila atualizada com sucesso.';
   } catch(e){ el('aviso').textContent = e.message; modoAtual = null; el('reposicao').hidden=true; }
-  finally { ocupado = false; el('salvar').disabled = modoAtual === null; el('salvarLote').disabled = modoAtual === null; }
+  finally { ocupado = false; el('salvar').disabled = modoAtual === null || !podeEditar(); el('salvarLote').disabled = modoAtual === null || !podeEditar(); }
 }
 function renderReposicao(r){
   if(!r){el('reposicao').hidden=true;return;}
@@ -162,6 +178,7 @@ alert('Link copiado!');
 prompt('Copie o link:','https://meli.la/15EmBsR');
 }
 }
+iniciarSessao();
 </script>
 </body>
 </html>
