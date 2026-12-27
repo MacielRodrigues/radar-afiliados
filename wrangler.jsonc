@@ -55,7 +55,17 @@
           "class_name": "Fila"
         }
       ]
-    }
+    },
+    "ratelimits": [
+      {
+        "name": "RADAR_RATE_LIMIT",
+        "namespace_id": "481527194",
+        "simple": {
+          "limit": 30,
+          "period": 60
+        }
+      }
+    ]
   },
   "observability": {
     "enabled": true,
