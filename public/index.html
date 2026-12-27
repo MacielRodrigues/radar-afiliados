@@ -45,6 +45,39 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <div id="sugestoesPreparo"></div>
 <button type="button" id="usarSugestoes" hidden>Transferir para revisão do lote</button>
 </details></section>
+<section class="card" id="editorRascunhos" style="border:1px solid #64748b">
+<h2>Rascunhos de ofertas</h2>
+<p>Prepare e revise fotos e legendas. Salvar rascunho não agenda nem publica.</p>
+<button type="button" id="carregarRascunhos">Consultar rascunhos</button>
+<p id="statusRascunhos" role="status"></p>
+<div id="areaRascunhos" hidden>
+<form id="formRascunho">
+<h3 id="tituloEditor">Nova oferta</h3>
+<label>Chamada<input name="chamada" maxlength="80" value="🔥 OFERTA IMPERDÍVEL!" required></label>
+<label>Produto<input name="titulo" maxlength="160" required></label>
+<label>Preço anterior (opcional)<input name="anterior" maxlength="50" placeholder="De R$ 54,90"></label>
+<label>Preço atual e condição<input name="preco" maxlength="50" placeholder="Por R$ 32,99 no Pix" required></label>
+<label>Desconto confirmado (opcional)<input name="desconto" maxlength="50"></label>
+<label>Avaliação e vendidos (opcional)<input name="detalhes" maxlength="140"></label>
+<label>Link de afiliado<input name="link" type="url" maxlength="1500" required></label>
+<label>URL da foto oficial (CDN http2.mlstatic.com)<input name="foto" type="url" maxlength="500"></label>
+<label style="display:flex;gap:8px"><input name="conferida" type="checkbox" style="width:auto;margin:0"> Conferi que a foto é a principal do anúncio deste link.</label>
+<label>Horário local (opcional até aprovação)<input name="horario" type="datetime-local"></label>
+<label>Validade local (até sete dias)<input name="validade" type="datetime-local"></label>
+<h3>Prévia da mensagem</h3><div id="previaRascunho" style="background:#0f172a;padding:14px;border-radius:12px"></div>
+<button type="submit">Salvar rascunho</button>
+<button type="button" id="novoRascunho" style="margin-top:8px;background:#475569">Limpar editor / nova oferta</button>
+</form>
+<details style="margin:20px 0"><summary>Importar lote de rascunhos</summary>
+<p>Cole uma lista JSON com os campos chamada, titulo, preco, anterior, desconto, detalhes, link e foto. Datas e fotos podem ser completadas depois. Não agenda.</p>
+<label>Lista JSON<textarea id="importarRascunhos" rows="5" maxlength="60000"></textarea></label>
+<button type="button" id="importarRascunhosBtn">Salvar lote como rascunhos</button></details>
+<h3>Ofertas aguardando revisão</h3>
+<div id="listaRascunhos"></div>
+<button type="button" id="aprovarRascunhos" disabled>Confirmar e agendar selecionadas</button>
+<small>A aprovação agenda no modo consultado (real ou simulação). Revise preço, disponibilidade, foto e horários antes de confirmar. As cores e o tamanho do texto dependem do Telegram.</small>
+</div>
+</section>
 <form id="agenda">
 <label>Oferta e preço<input name="titulo" maxlength="240" required></label>
 <label>Link de afiliado HTTPS<input name="link" type="url" required></label>
@@ -246,6 +279,73 @@ el('lote').onsubmit = evento=>{
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
 el('chave').oninput = ()=>{ sessaoMfa=''; el('codigoMfa').value=''; el('reposicao').hidden=true; el('operacao').hidden=true; modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
+// Editor de rascunhos; a chave e a sessão continuam somente na memória existente.
+let rascunhosAtuais=[], editandoRascunho=null, modoRascunhos=null, geracaoRascunhos=0, ocupadoRascunhos=false;
+const formR=el('formRascunho');
+function dadosRascunho(){
+ const d=Object.fromEntries(new FormData(formR));d.conferida=formR.elements.conferida.checked;
+ for(const n of ['horario','validade'])d[n]=d[n]?new Date(d[n]).toISOString():'';
+ if(editandoRascunho)Object.assign(d,editandoRascunho);return d;
+}
+function fotoSegura(url){
+ try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='http2.mlstatic.com'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/D_[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}
+}
+function previaR(d){
+ const box=document.createElement('div');
+ const url=fotoSegura(d.foto);
+ if(url){const img=document.createElement('img');img.src=url;img.alt='Foto do anúncio para conferência';img.referrerPolicy='no-referrer';img.style='width:100%;max-height:280px;object-fit:contain;border-radius:8px';img.onerror=()=>{img.replaceWith(document.createTextNode('Foto indisponível. Revise a URL.'));};box.append(img);}
+ else{const p=document.createElement('small');p.textContent='Foto oficial pendente';box.append(p);}
+ for(const [valor,tag] of [['#Publicidade','small'],[d.chamada,'p'],[d.titulo,'p'],[d.anterior,'s'],[d.preco,'strong'],[d.desconto,'p'],[d.detalhes,'p'],['🛒 Aproveite: '+(d.link||''),'p'],['Preço e disponibilidade sujeitos a alteração.','small']]){
+  if(!valor)continue;const a=document.createElement(tag);a.textContent=valor;
+  if(tag==='strong')a.style='display:block;color:#4ade80;font-size:24px;margin:12px 0';
+  box.append(a);
+ }
+ return box;
+}
+function atualizarPreviaR(){try{el('previaRascunho').replaceChildren(previaR(dadosRascunho()));}catch{}}
+formR.addEventListener('input',e=>{if(e.target.name==='foto'||e.target.name==='link')formR.elements.conferida.checked=false;atualizarPreviaR();});
+function limparEditorR(){editandoRascunho=null;formR.reset();el('tituloEditor').textContent='Nova oferta';atualizarPreviaR();}
+el('novoRascunho').onclick=limparEditorR;
+function renderRascunhos(){
+ el('listaRascunhos').replaceChildren(...rascunhosAtuais.map(d=>{
+  const a=document.createElement('article'),label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.name='rascunhoSelecionado';cb.value=d.id;cb.style='width:auto;display:inline;margin-right:8px';cb.disabled=!d.conferida||!d.foto||!d.horario||!d.validade;
+  label.append(cb,document.createTextNode('Selecionar para agendar'));a.append(label,previaR(d));
+  const info=document.createElement('p');info.textContent=(d.conferida?'Foto conferida':'Revisão da foto pendente')+' · '+(d.horario?new Date(d.horario).toLocaleString('pt-BR'):'Horário pendente');a.append(info);
+  const edit=document.createElement('button');edit.type='button';edit.textContent='Editar';edit.onclick=()=>{limparEditorR();editandoRascunho={id:d.id,revisao:d.revisao};el('tituloEditor').textContent='Editar oferta';for(const n of ['chamada','titulo','preco','anterior','desconto','detalhes','link','foto','horario','validade'])formR.elements[n].value=['horario','validade'].includes(n)&&d[n]?dataLocal(Date.parse(d[n])):d[n]||'';formR.elements.conferida.checked=d.conferida;atualizarPreviaR();formR.scrollIntoView({behavior:'smooth'});};a.append(edit);
+  const del=document.createElement('button');del.type='button';del.textContent='Excluir rascunho';del.style='margin-top:8px;background:#475569';del.onclick=()=>{if(confirm('Excluir somente este rascunho?'))chamarRascunhos({acao:'excluir',id:d.id,revisao:d.revisao});};a.append(del);
+  cb.onchange=()=>{el('aprovarRascunhos').disabled=ocupadoRascunhos||!el('listaRascunhos').querySelector('input:checked');};return a;
+ }));
+ el('aprovarRascunhos').disabled=true;
+}
+async function chamarRascunhos(body){
+ if(ocupado||ocupadoRascunhos)return false;
+ ocupadoRascunhos=true;ocupado=true;const g=geracaoRascunhos;
+ el('statusRascunhos').textContent='Processando…';
+ el('aprovarRascunhos').disabled=true;
+ try{
+  const r=await chamarAdmin('/api/rascunhos',{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw Error(await r.text());
+  const data=await r.json();if(g!==geracaoRascunhos)return false;
+  rascunhosAtuais=data.rascunhos;modoRascunhos=data.ativo;el('areaRascunhos').hidden=false;renderRascunhos();
+  el('statusRascunhos').textContent=data.agendadas?data.agendadas+' oferta(s) agendada(s). Atualize o histórico.':rascunhosAtuais.length+' rascunho(s) · '+(modoRascunhos?'Modo real':'Simulação')+' · nenhuma publicação realizada por esta consulta.';
+  return true;
+ }catch(e){if(g===geracaoRascunhos){el('statusRascunhos').textContent=e.message;modoRascunhos=null;}return false;}
+ finally{ocupadoRascunhos=false;ocupado=false;el('aprovarRascunhos').disabled=modoRascunhos===null||!el('listaRascunhos').querySelector('input:checked');}
+}
+el('carregarRascunhos').onclick=()=>chamarRascunhos();
+formR.onsubmit=async e=>{e.preventDefault();if(await chamarRascunhos({acao:'salvar',itens:[dadosRascunho()]}))limparEditorR();};
+el('importarRascunhosBtn').onclick=async()=>{try{const itens=JSON.parse(el('importarRascunhos').value);if(!Array.isArray(itens))throw Error('Use uma lista JSON.');if(await chamarRascunhos({acao:'salvar',itens:itens.map(d=>({...d,id:undefined,revisao:undefined,conferida:false}))}))el('importarRascunhos').value='';}catch(e){el('statusRascunhos').textContent=e.message;}};
+el('aprovarRascunhos').onclick=()=>{
+ if(modoRascunhos===null)return;
+ if(editandoRascunho){el('statusRascunhos').textContent='Salve ou limpe o editor antes de aprovar.';return;}
+ const selecionados=new Set([...el('listaRascunhos').querySelectorAll('input:checked')].map(x=>x.value));
+ const itens=rascunhosAtuais.filter(d=>selecionados.has(d.id)).map(({id,revisao})=>({id,revisao}));
+ if(!itens.length||!confirm('Conferiu preço, disponibilidade, foto e horário? Agendar '+itens.length+' oferta(s) para '+(modoRascunhos?'PUBLICAÇÃO REAL no Telegram':'SIMULAÇÃO')+'?'))return;
+ chamarRascunhos({acao:'aprovar',itens,modo:modoRascunhos?'real':'teste',confirmado:true});
+};
+el('chave').addEventListener('input',()=>{geracaoRascunhos++;modoRascunhos=null;rascunhosAtuais=[];el('areaRascunhos').hidden=true;el('listaRascunhos').replaceChildren();el('importarRascunhos').value='';el('statusRascunhos').textContent='';limparEditorR();});
+atualizarPreviaR();
+
 async function copiar(){
 try{
 await navigator.clipboard.writeText('https://meli.la/15EmBsR');
@@ -257,3 +357,4 @@ prompt('Copie o link:','https://meli.la/15EmBsR');
 </script>
 </body>
 </html>
+
