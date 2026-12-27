@@ -4,7 +4,7 @@ import worker,{Fila} from './worker.js';
 import {CANAL,Divulgacao} from './divulgacao.js';
 const db=new DatabaseSync(':memory:');
 const sql={exec(q,...params){const rows=db.prepare(q).all(...params);return {toArray:()=>rows};}};
-const env={RADAR_ADMIN:'teste',TELEGRAM_BOT_TOKEN:'ficticio',PUBLICAR:'true'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'teste',TELEGRAM_BOT_TOKEN:'ficticio',PUBLICAR:'true'};
 const fila=new Fila({storage:{sql}},env);env.FILA={idFromName:x=>x,get:()=>fila};
 const req=(path,method='GET',key='teste')=>new Request('https://local'+path,{method,headers:{Authorization:'Bearer '+key}});
 let calls=0, status=200;

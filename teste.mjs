@@ -6,7 +6,7 @@ const sql={exec(query,...args){
   const rows=db.prepare(query).all(...args);
   return {toArray:()=>rows};
 }};
-const env={RADAR_ADMIN:'teste',TELEGRAM_BOT_TOKEN:'falso'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'teste',TELEGRAM_BOT_TOKEN:'falso'};
 const fila=new Fila({storage:{sql}},env);
 env.FILA={idFromName:x=>x,get:()=>fila};
 const api=(link,key='teste',horario=0)=>worker.fetch(new Request('https://local/api/ofertas',{
@@ -16,11 +16,11 @@ const api=(link,key='teste',horario=0)=>worker.fetch(new Request('https://local/
 let chamadas=0, status=200;
 globalThis.fetch=async (_,opts)=>{
   chamadas++;
-  assert.match(JSON.parse(opts.body).text,/aff=123/);
+  assert.match(JSON.parse(opts.body).text,/meli\.la\/teste/);
   if(status===0) throw Error();
   return Response.json(status===200?{ok:true,result:{message_id:1}}:{ok:false},{status});
 };
-const link='https://example.invalid/?aff=123';
+const link='https://meli.la/teste123';
 assert.equal((await api(null,'x')).status,401);
 assert.equal((await api('http://example.invalid')).status,400);
 assert.equal((await api(link)).status,200);
@@ -51,7 +51,7 @@ for (const nome of ['Radar_admin_key','RADAR_ADMIN_KEY']) {
   delete env.RADAR_ADMIN;
   assert.equal((await api(null,'alternativa')).status,200);
   assert.equal((await api(null,'errada')).status,401);
-  const status = await (await worker.fetch(new Request('https://local/api/status'),env)).json();
+  const status = await (await worker.fetch(new Request('https://local/api/status',{headers:{Authorization:'Bearer alternativa'}}),env)).json();
   assert.equal(status.painelConfigurado,true);
   assert.equal(status.divulgacaoAutomatica,false);
   delete env[nome];
@@ -114,7 +114,7 @@ assert.equal(enviadosTeste,1);
 assert.equal((await (await fila.statusTesteReal()).json()).testeReal,'enviado');
 await fila.testeRealUmaVez();
 assert.equal(enviadosTeste,1);
-assert.equal((await (await worker.fetch(new Request('https://local/api/status'),env)).json()).divulgacaoAutomatica,false);
+assert.equal((await (await worker.fetch(new Request('https://local/api/status',{headers:{Authorization:'Bearer teste'}}),env)).json()).divulgacaoAutomatica,false);
 console.log('OK diagnóstico único sem ativar publicidade');
 
 const agora = Date.now(), inicioLote = new Date(agora+60000).toISOString(), validade = new Date(agora+86400000).toISOString();

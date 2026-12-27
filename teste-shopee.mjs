@@ -13,7 +13,7 @@ const mock=async (url,req)=>{
   assert.match(JSON.parse(req.body).query,/productOfferV2\(limit:1\)/);
   return Response.json({data:{productOfferV2:{nodes:[{itemId:1,productName:'Simulação'}]}}});
 };
-const env={RADAR_ADMIN:'teste',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'segredo-ficticio'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'teste',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'segredo-ficticio'};
 assert.equal(statusShopee(env).estado,'desativado');
 assert.equal((await testarShopee(env,mock)).chamada,false);
 assert.equal(chamadas,0);

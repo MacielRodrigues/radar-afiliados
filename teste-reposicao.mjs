@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import worker,{Fila} from './worker.js';
 import {reposicao} from './reposicao.js';
 const db=new DatabaseSync(':memory:');const sql={exec(q,...a){const rows=db.prepare(q).all(...a);return {toArray:()=>rows}}};
-const env={PUBLICAR:'true',TELEGRAM_BOT_TOKEN:'ficticio',RADAR_ADMIN:'teste'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},PUBLICAR:'true',TELEGRAM_BOT_TOKEN:'ficticio',RADAR_ADMIN:'teste'};
 const fila=new Fila({storage:{sql}},env);env.FILA={idFromName:x=>x,get:()=>fila};
 const now=Date.now(),h=3600000;
 assert.equal(reposicao(sql,now,true).estado,'sem_ofertas');

@@ -4,7 +4,7 @@ import worker,{Fila} from './worker.js';
 import {catalogo} from './catalogo-publico.js';
 const db=new DatabaseSync(':memory:');
 const sql={exec(q,...a){const rows=db.prepare(q).all(...a);return {toArray:()=>rows}}};
-const env={RADAR_ADMIN:'segredo_nao_publicar',TELEGRAM_BOT_TOKEN:'token_nao_publicar',PUBLICAR:'true'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'segredo_nao_publicar',TELEGRAM_BOT_TOKEN:'token_nao_publicar',PUBLICAR:'true'};
 const fila=new Fila({storage:{sql}},env);
 env.FILA={idFromName:x=>x,get:()=>({fetch:r=>fila.fetch(typeof r==='string'?new Request(r):r)})};
 const agora=Date.now(),dia=86400000;

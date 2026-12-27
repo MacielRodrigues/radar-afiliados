@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {gerarLinkShopee,origemShopee} from './links-shopee.js';
 import worker from './worker.js';
 const url='https://shopee.com.br/produto-ficticio-i.123.456?utm_source=outro#teste';
-const env={RADAR_ADMIN:'teste',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'ficticio'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'teste',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'ficticio'};
 let chamadas=0;
 const mock=async (destino,req)=>{
   chamadas++;assert.equal(destino,'https://open-api.affiliate.shopee.com.br/graphql');

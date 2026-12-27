@@ -22,6 +22,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <header>
 <h1>Radar Afiliados</h1>
 <small>Painel de gerenciamento</small>
+<p><a href="/privacidade.html" style="color:#86efac">Privacidade</a></p>
 <p><a href="/divulgacao.html" style="color:#86efac">Radar Divulgação →</a></p>
 </header>
 <main>
@@ -29,6 +30,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <h2>Fila de divulgação</h2>
 <p>Uma oferta a cada 15 minutos. Simulações não são enviadas. Para publicar depois, reagende explicitamente no modo real.</p>
 <label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
+<label>Código do autenticador (se ativado)<input id="codigoMfa" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
 <section id="reposicao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Reposição de ofertas</h3><p id="estoqueStatus" role="status"></p><p id="estoqueDetalhe"></p><button type="button" id="prepararLote">Preparar novo lote</button><small>Meta sugerida: 6 ofertas nas próximas 24 horas. Use somente links oficiais já gerados e revisados.</small></section>
@@ -70,6 +72,26 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 </div>
 </main>
 <script>
+let sessaoMfa='';
+async function chamarAdmin(url,opcoes={}){
+ const headers=new Headers(opcoes.headers);
+ headers.set('Authorization','Bearer '+el('chave').value);
+ const codigo=el('codigoMfa').value.trim();
+ if(codigo){
+   sessaoMfa='';
+   if(!/^\d{6}$/.test(codigo))throw Error('Informe os seis dígitos do autenticador.');
+   const login=await fetch('/api/admin/sessao',{method:'POST',headers:{Authorization:headers.get('Authorization'),'X-Radar-Code':codigo},cache:'no-store'});
+   el('codigoMfa').value='';
+   if(!login.ok)throw Error(await login.text());
+   const data=await login.json();
+   sessaoMfa=data.sessao||'';
+ }
+ if(sessaoMfa)headers.set('X-Radar-Session',sessaoMfa);
+ const resposta=await fetch(url,{...opcoes,headers,cache:'no-store'});
+ if(resposta.status===401)sessaoMfa='';
+ return resposta;
+}
+
 const el = id => document.getElementById(id);
 let modoAtual = null;
 let ocupado = false;
@@ -90,12 +112,12 @@ async function consultar(evento, acao=null){
       dados.modo = modoAtual ? 'real' : 'teste';
       if(modoAtual && !confirm('Confirmar agendamento para publicação REAL no Telegram?')) return;
     }
-    const res = await fetch('/api/ofertas',{
+    const res = await chamarAdmin('/api/ofertas',{
       method: enviar?'POST':'GET',
-      headers:{Authorization:'Bearer '+el('chave').value,'Content-Type':'application/json'},
+      headers:{'Content-Type':'application/json'},
       body: enviar?JSON.stringify(dados):undefined
     });
-    if(!res.ok) throw Error([400,401,409].includes(res.status)?await res.text():'Fila indisponível');
+    if(!res.ok) throw Error([400,401,409,429].includes(res.status)?await res.text():'Fila indisponível');
     const data = await res.json();
     modoAtual = data.ativo;
     renderReposicao(data.reposicao);
@@ -153,7 +175,7 @@ el('lote').onsubmit = evento=>{
 };
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
-el('chave').oninput = ()=>{ el('reposicao').hidden=true; modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
+el('chave').oninput = ()=>{ sessaoMfa=''; el('codigoMfa').value=''; el('reposicao').hidden=true; modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
 async function copiar(){
 try{
 await navigator.clipboard.writeText('https://meli.la/15EmBsR');
