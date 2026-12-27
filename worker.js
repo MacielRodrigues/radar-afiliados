@@ -9,7 +9,8 @@ import {formatarOferta} from "./formato-oferta.js";
 import {catalogo, paginaCatalogo} from "./catalogo-publico.js";
 import {reposicao} from "./reposicao.js";
 import {rotaTikTok} from "./tiktok.js";
-const VERSION = "1.4.4";
+import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
+const VERSION = "1.4.5";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -33,7 +34,7 @@ async function testarTelegram(env) {
     `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getChatMember`,
     {
       method: "POST",
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(12000), redirect: "error",
       headers: {
         "Content-Type": "application/json"
       },
@@ -80,13 +81,13 @@ const chaveAdmin = env => env.RADAR_ADMIN ?? env.Radar_admin_key ?? env.RADAR_AD
 const ativo = env => env.PUBLICAR === "true" && !!env.TELEGRAM_BOT_TOKEN && !!chaveAdmin(env);
 
 function oferta(body) {
+  if(typeof body.titulo!=="string" || typeof body.horario!=="string") throw Error();
   const titulo = body.titulo.trim();
-  const url = new URL(body.link);
+  const url = linkOfertaPermitido(body.link);
   const horario = Date.parse(body.horario);
   if (!titulo || titulo.length > 240 || /[\r\n]/.test(titulo) ||
-      url.protocol !== "https:" || url.username || url.password ||
-      url.href.length > 1500 || !Number.isFinite(horario)) throw Error();
-  return [titulo, url.href, horario];
+      !url || !Number.isFinite(horario)) throw Error();
+  return [titulo, url, horario];
 }
 
 function lote(body, agora) {
@@ -98,8 +99,7 @@ function lote(body, agora) {
       validade <= inicio+(body.itens.length-1)*intervalo*60000 || validade > agora+7*86400000) throw Error();
   return body.itens.map((item,i)=>{
     const valores = oferta({titulo:item.titulo,link:item.link,horario:new Date(inicio+i*intervalo*60000).toISOString()});
-    const url = new URL(valores[1]);
-    if (!(url.hostname === 'meli.la' || url.hostname === 'mercadolivre.com.br' || url.hostname.endsWith('.mercadolivre.com.br')) || url.port) throw Error();
+    if (!linkOfertaPermitido(valores[1],true)) throw Error();
     return [...valores,validade];
   });
 }
@@ -119,6 +119,14 @@ export class Fila {
       this.sql.exec("ALTER TABLE ofertas ADD COLUMN validade INTEGER");
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS diagnosticos(id TEXT PRIMARY KEY, estado TEXT, atualizado INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS limites_operacao(operacao TEXT PRIMARY KEY, atualizado INTEGER NOT NULL)");
+  }
+
+  reservarOperacao(operacao, agora=Date.now()) {
+    if (!["telegram-teste","shopee-teste","shopee-captacao","shopee-link"].includes(operacao))return false;
+    return this.sql.exec(`INSERT INTO limites_operacao(operacao,atualizado) VALUES(?,?)
+      ON CONFLICT(operacao) DO UPDATE SET atualizado=excluded.atualizado
+      WHERE limites_operacao.atualizado<=? RETURNING operacao`,operacao,agora,agora-60000).toArray().length===1;
   }
 
   statusLoteComercial() {
@@ -158,7 +166,7 @@ export class Fila {
     let estado = 'incerta';
     try {
       const res = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-        method:'POST', headers:{'Content-Type':'application/json'},
+        method:'POST', redirect:'error', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({chat_id:CHAT_ID,text:'✅ Radar Afiliados — teste real de envio. Esta é uma mensagem de diagnóstico, não uma oferta. Nenhuma compra necessária.'}),
         signal:AbortSignal.timeout(12000)
       });
@@ -185,12 +193,16 @@ export class Fila {
         AND anterior.atualizado>?))
       ORDER BY horario,id LIMIT 1) RETURNING *`, +publicar, now, +publicar, now, ...LOTE_LINKS, ...LOTE_LINKS, now-30*60000).toArray()[0];
     if (!item) return;
-    const text = formatarOferta(item);
     if (item.estado === 'simulada') return;
+    if (!linkOfertaPermitido(item.link)||typeof item.titulo!=="string"||!item.titulo.trim()||item.titulo.length>240||/[\r\n]/.test(item.titulo)) {
+      sql.exec("UPDATE ofertas SET estado='bloqueada_seguranca',erro='Oferta requer revisão de segurança',atualizado=? WHERE id=?",Date.now(),item.id);
+      return;
+    }
+    const text = formatarOferta(item);
     let estado = 'incerta', erro = 'Confira o canal antes de reenviar', horario = item.horario;
     try {
       const res = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-        method:'POST', headers:{'Content-Type':'application/json'},
+        method:'POST', redirect:'error', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({chat_id:CHAT_ID, text}), signal:AbortSignal.timeout(12000)
       });
       const data = await res.json();
@@ -224,8 +236,12 @@ export class Fila {
       if(request.method==='POST')return Response.json(await this.fluxoShopee.executar(),{headers:{'Cache-Control':'no-store'}});
       return new Response(null,{status:405});
     }
-    if (caminho === '/teste-real-status') return this.statusTesteReal();
-    if (caminho === '/lote-comercial-status') return this.statusLoteComercial();
+    if (caminho.startsWith('/limite-externo/')) {
+      if (request.method!=='POST') return new Response(null,{status:405});
+      return this.reservarOperacao(caminho.slice('/limite-externo/'.length)) ? new Response(null,{status:204}) : new Response('Aguarde antes de repetir.',{status:429,headers:{'Retry-After':'60'}});
+    }
+    if (caminho === '/teste-real-status') return request.method==='GET'?this.statusTesteReal():new Response(null,{status:405});
+    if (caminho === '/lote-comercial-status') return request.method==='GET'?this.statusLoteComercial():new Response(null,{status:405});
     if (caminho === '/cron') {
       this.cadastrarLoteComercial();
       await this.processar();
@@ -233,11 +249,13 @@ export class Fila {
       try{await this.monitor.atualizar();}catch{console.log('Falha isolada no monitor de inscritos');}
       return new Response(null,{status:204});
     }
+    if (caminho !== '/api/ofertas') return new Response(null,{status:404});
+    if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
     let resultadoLote;
     if (request.method === 'POST') {
       let body;
-      try { body = await request.json(); if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error(); }
-      catch { return new Response('Dados inválidos.',{status:400}); }
+      try { body = await lerJsonLimitado(request,65536); }
+      catch(e) { return respostaEntrada(e); }
       const publicar = ativo(this.env);
       const alterar = body.acao === 'cancelar' || body.acao === 'reagendar';
       if (body.acao && !alterar && body.acao !== 'lote') return new Response('Ação inválida.',{status:400});
@@ -263,13 +281,15 @@ export class Fila {
         } else if (body.acao === 'reagendar') {
           const horario = Date.parse(body.horario);
           if (!Number.isFinite(horario)) return new Response('Confira a data.',{status:400});
+          const anterior=this.sql.exec("SELECT titulo,link FROM ofertas WHERE id=?",body.id).toArray()[0];
+          if(anterior && (!linkOfertaPermitido(anterior.link)||typeof anterior.titulo!=="string"||!anterior.titulo.trim()||anterior.titulo.length>240||/[\r\n]/.test(anterior.titulo)))return new Response('Oferta requer revisão de segurança.',{status:409});
           const result = this.sql.exec(`UPDATE ofertas SET estado='agendada', horario=?, atualizado=?, real_envio=?, tentativas=0, erro=NULL
             WHERE id=? AND estado IN ('simulada','cancelada','falhou') AND (validade IS NULL OR validade>?) RETURNING id`, horario, Date.now(), +publicar, body.id, Math.max(horario,Date.now()));
           if (!result.toArray().length) return new Response('Oferta não pode ser reagendada. Confira o histórico.',{status:409});
         } else {
           let valores;
           try { valores = oferta(body); }
-          catch { return new Response('Confira título, URL HTTPS e data.',{status:400}); }
+          catch { return new Response('Confira título, link oficial de produto/afiliado e data.',{status:400}); }
           const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio)
             VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +publicar);
           if (!result.toArray().length) return new Response('Link já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
@@ -289,9 +309,23 @@ export class Fila {
 
 const fila = env => env.FILA.get(env.FILA.idFromName('principal'));
 
-export default {
-  async fetch(request, env) {
+async function limitarOperacao(env,operacao){
+  try{
+    const res=await fila(env).fetch(new Request('https://interno/limite-externo/'+operacao,{method:'POST'}));
+    if(res.status===204)return null;
+    if(res.status===429)return res;
+  }catch{}
+  return new Response('Proteção temporariamente indisponível.',{status:503});
+}
+
+async function rotear(request,env) {
     const path = new URL(request.url).pathname;
+    const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status']);
+    const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
+    if (protegidas.has(path)||statusPrivado) {
+      const negado=await protegerAdmin(request,env,chaveAdmin(env));
+      if(negado)return negado;
+    }
     if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env));
     if (path === '/ofertas' || path === '/ofertas/') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
@@ -305,65 +339,45 @@ export default {
       catch{return new Response('Canal temporariamente indisponível.',{status:503});}
     }
     if (path === '/api/divulgacao') {
-      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
-        return new Response('Acesso negado.',{status:401});
       if(request.method!=='GET')return new Response(null,{status:405});
       try{return await fila(env).fetch(new Request('https://interno/divulgacao-painel'));}
       catch{return new Response('Painel indisponível.',{status:503});}
     }
-    if (path === '/api/status') return Response.json({
-      robo:'Radar Afiliados', versao:VERSION, servidor:'online',
-      modo:ativo(env)?'produção':'teste', divulgacaoAutomatica:ativo(env), painelConfigurado:!!chaveAdmin(env), shopee:statusShopee(env).estado
-    });
+    if (path === '/api/status') {
+      if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
+      const publico={robo:'Radar Afiliados',versao:VERSION,servidor:'online'};
+      return Response.json(statusPrivado?{...publico,modo:ativo(env)?'produção':'teste',divulgacaoAutomatica:ativo(env),painelConfigurado:!!chaveAdmin(env),shopee:statusShopee(env).estado}:publico);
+    }
     if (path === '/api/selecao/preview') {
-      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
-        return new Response('Acesso negado.',{status:401});
       if (request.method !== 'POST') return new Response(null,{status:405});
       try {
-        const leitor=request.body?.getReader();
-        if(!leitor) throw Error();
-        const decoder=new TextDecoder(); let corpo='', bytes=0;
-        while(true){const {done,value}=await leitor.read(); if(done) break;
-          bytes+=value.byteLength;
-          if(bytes>128000){await leitor.cancel();return new Response('Entrada grande demais.',{status:413});}
-          corpo+=decoder.decode(value,{stream:true});
-        }
-        corpo+=decoder.decode();
-        const body=JSON.parse(corpo);
+        const body=await lerJsonLimitado(request,128000);
         return Response.json(selecionarOfertas(body.itens,{limit:body.limit??10,jaPublicados:body.jaPublicados??[]}),{headers:{'Cache-Control':'no-store'}});
-      } catch {return new Response('Entrada inválida.',{status:400});}
+      } catch(e) {return respostaEntrada(e);}
     }
     if (path === '/api/shopee/fluxo') {
-      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
-        return new Response('Acesso negado.',{status:401});
       if (!['GET','POST'].includes(request.method))return new Response(null,{status:405});
       try{return await fila(env).fetch(new Request('https://interno/shopee-fluxo',{method:request.method}));}
       catch{return new Response('Fila indisponível.',{status:503});}
     }
     if (path === '/api/shopee/status' || path === '/api/shopee/teste' || path === '/api/shopee/captacao' || path === '/api/shopee/link') {
-      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
-        return new Response('Acesso negado.',{status:401});
       if (path === '/api/shopee/status' && request.method === 'GET')
         return Response.json(statusShopee(env),{headers:{'Cache-Control':'no-store'}});
-      if (path === '/api/shopee/teste' && request.method === 'POST')
+      if (path === '/api/shopee/teste' && request.method === 'POST') {
+        if (statusShopee(env).estado==='pronto_para_validar'){const limite=await limitarOperacao(env,'shopee-teste');if(limite)return limite;}
         return Response.json(await testarShopee(env),{headers:{'Cache-Control':'no-store'}});
-      if (path === '/api/shopee/captacao' && request.method === 'POST')
+      }
+      if (path === '/api/shopee/captacao' && request.method === 'POST') {
+        if(statusShopee(env).estado==='pronto_para_validar'&&env.SHOPEE_CAPTACAO_ENABLED==='true'){const limite=await limitarOperacao(env,'shopee-captacao');if(limite)return limite;}
         return Response.json(await captarShopee(env),{headers:{'Cache-Control':'no-store'}});
+      }
       if (path === '/api/shopee/link' && request.method === 'POST') {
         try {
-          const leitor=request.body?.getReader();
-          if(!leitor) throw Error();
-          const decoder=new TextDecoder(); let corpo='',bytes=0;
-          while(true){const {done,value}=await leitor.read();if(done)break;
-            bytes+=value.byteLength;
-            if(bytes>4000){await leitor.cancel();return new Response('Entrada grande demais.',{status:413});}
-            corpo+=decoder.decode(value,{stream:true});
-          }
-          corpo+=decoder.decode();
-          const entrada=JSON.parse(corpo);
+          const entrada=await lerJsonLimitado(request,4000);
           if(typeof entrada?.produto!=='string') throw Error();
+          if(statusShopee(env).estado==='pronto_para_validar'&&env.SHOPEE_LINKS_ENABLED==='true'){const limite=await limitarOperacao(env,'shopee-link');if(limite)return limite;}
           return Response.json(await gerarLinkShopee(env,entrada.produto),{headers:{'Cache-Control':'no-store'}});
-        }catch{return new Response('Entrada inválida.',{status:400});}
+        }catch(e){return respostaEntrada(e);}
       }
       return new Response(null,{status:405});
     }
@@ -377,16 +391,26 @@ export default {
       try { return await fila(env).fetch(new Request('https://interno/teste-real-status')); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
-    if (path === '/api/teste-telegram') return Response.json(await executarRadar(env));
+    if (path === '/api/teste-telegram') {
+      if(request.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});
+      if(!env.TELEGRAM_BOT_TOKEN)return Response.json({estado:'credenciais_pendentes',chamada:false});
+      const limite=await limitarOperacao(env,'telegram-teste');if(limite)return limite;
+      return Response.json(await executarRadar(env));
+    }
     if (path === '/api/ofertas') {
-      if (!chaveAdmin(env) || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin(env))
-        return new Response('Acesso negado. Confira a chave do painel.',{status:401});
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
       try { return await fila(env).fetch(request); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
     if (!['/','/index.html','/divulgacao.html'].includes(path)) return new Response(null,{status:404});
+    if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
     return env.ASSETS.fetch(request);
+}
+export default {
+  async fetch(request,env){
+    const path=new URL(request.url).pathname;
+    try{return reforcarResposta(await rotear(request,env),path);}
+    catch{return reforcarResposta(new Response('Serviço temporariamente indisponível.',{status:503}),path);}
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(fila(env).fetch('https://interno/cron').then(res=>{
