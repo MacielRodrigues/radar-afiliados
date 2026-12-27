@@ -58,7 +58,7 @@ try {
  assert.equal((await req('/api/tiktok/callback?code=privado')).status,503);
  assert.equal((await req('/ofertas')).status,200);
  const policy=await req('/privacidade.html');
- assert.equal(policy.status,200);assert.match(policy.headers.get('content-security-policy'),/default-src 'none'/);assert.match(await policy.text(),/Aviso de privacidade/);
+ assert.equal(policy.status,200);assert.match(policy.headers.get('content-security-policy'),/default-src 'none'/);const textoPolitica=await policy.text();assert.match(textoPolitica,/Aviso de privacidade/);assert.match(textoPolitica,/mailto:rmaciel277@gmail\.com/);
  assert.equal((await req('/privacidade')).status,200);
  const setup=await req('/configurar-mfa');assert.equal(setup.status,200);assert.match(setup.headers.get('content-security-policy'),/connect-src 'none'/);assert.match(await setup.text(),/crypto.getRandomValues/);
  assert.equal((await req('/configurar-mfa','POST')).status,405);
