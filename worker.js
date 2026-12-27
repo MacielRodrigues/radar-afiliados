@@ -448,8 +448,14 @@ async function rotear(request,env) {
       try { return await fila(env).fetch(new Request('https://interno/api/ofertas',{method:request.method,body:request.method==='POST'?request.body:undefined,duplex:'half'})); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
-    if (!['/','/index.html','/divulgacao.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
+    if (!['/','/index.html','/divulgacao','/divulgacao.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
     if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+    // Cloudflare serve arquivos HTML pela rota canônica sem extensão.
+    // Mantém o endereço antigo funcionando e conserva os cabeçalhos de proteção.
+    if(path==='/divulgacao.html'){
+      const canonica=new URL(request.url);canonica.pathname='/divulgacao';
+      return env.ASSETS.fetch(new Request(canonica,request));
+    }
     return env.ASSETS.fetch(request);
 }
 export default {
