@@ -32,7 +32,7 @@ try {
  env.RADAR_MFA_SECRET=b32;
  assert.equal((await req('/api/status')).status,200);
  assert.equal((await req('/api/tiktok/status','GET',auth)).status,401);
- for(const path of ['/api/ofertas','/api/divulgacao','/api/shopee/status','/api/selecao/preview','/api/status','/api/teste-real-status','/api/lote-comercial-status','/api/teste-telegram']){
+ for(const path of ['/api/ofertas','/api/reposicao/preparar','/api/divulgacao','/api/shopee/status','/api/selecao/preview','/api/status','/api/teste-real-status','/api/lote-comercial-status','/api/teste-telegram']){
   const r=await req(path,'GET',auth);
   assert.equal(r.status,401,path);assert.equal(r.headers.get('X-Radar-MFA'),'required');
  }
@@ -47,6 +47,8 @@ try {
  assert.equal(mfa,true);assert.equal(expiraEm,600);assert.ok(!sessao.includes(b32));
  const headers={...auth,'X-Radar-Session':sessao};
  assert.equal((await req('/api/ofertas','GET',headers)).status,200);
+ const previa=await worker.fetch(new Request('https://local/api/reposicao/preparar',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({itens:[{titulo:'Teste',link:'https://meli.la/teste'}],validade:now+3600000})}),env);
+ assert.equal(previa.status,200);assert.equal((await previa.json()).publicacao,false);
  assert.equal((await req('/api/tiktok/status','GET',headers)).status,200);
  assert.equal((await req('/api/status','GET',headers)).status,200);
  assert.equal((await req('/api/ofertas','GET',{'X-Radar-Session':sessao})).status,401);

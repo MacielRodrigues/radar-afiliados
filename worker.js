@@ -12,7 +12,8 @@ import {rotaTikTok} from "./tiktok.js";
 import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
 import {conferirSessao, emitirSessao} from "./mfa.js";
 import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
-const VERSION = "1.4.6";
+import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
+const VERSION = "1.4.7";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -226,6 +227,13 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/reposicao/preparar') {
+      if(request.method!=='POST')return new Response(null,{status:405});
+      try{
+        const entrada=await lerJsonLimitado(request,65536);
+        return Response.json(prepararReposicao(this.sql,entrada,Date.now(),ativo(this.env)),{headers:{'Cache-Control':'no-store'}});
+      }catch(e){return respostaEntrada(e);}
+    }
     if (caminho === '/mfa/reservar' && request.method==='POST') {
       const counter=Number(request.headers.get('X-Radar-Counter'));
       const now=Math.floor(Date.now()/30000);
@@ -283,6 +291,7 @@ export class Fila {
           catch { return new Response('Confira os links oficiais do Mercado Livre, títulos, datas e intervalo (mínimo 15 minutos).',{status:400}); }
           resultadoLote = {agendadas:0,duplicadas:0};
           for (const [titulo,link,horario,validade] of itens) {
+            if(existeLinkEquivalente(this.sql,link)){resultadoLote.duplicadas++;continue;}
             const inserido = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio,validade)
               VALUES(?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`,titulo,link,horario,agora,+publicar,validade).toArray().length;
             resultadoLote[inserido?'agendadas':'duplicadas']++;
@@ -299,6 +308,7 @@ export class Fila {
           let valores;
           try { valores = oferta(body); }
           catch { return new Response('Confira título, link oficial de produto/afiliado e data.',{status:400}); }
+          if(existeLinkEquivalente(this.sql,valores[1]))return new Response('Link já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
           const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio)
             VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +publicar);
           if (!result.toArray().length) return new Response('Link já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
@@ -333,7 +343,7 @@ async function rotear(request,env) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return path==='/configurar-mfa'?paginaConfiguracaoMfa(request.method):paginaPrivacidade(request.method);
     }
-    const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao']);
+    const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
       const negado=await protegerAdmin(request,env,chaveAdmin(env));
@@ -361,6 +371,11 @@ async function rotear(request,env) {
       if(!/^\/r\/[a-z-]{1,40}$/.test(path))return new Response(null,{status:404});
       try{return await fila(env).fetch(new Request('https://interno'+path,{method:request.method}));}
       catch{return new Response('Canal temporariamente indisponível.',{status:503});}
+    }
+    if(path==='/api/reposicao/preparar'){
+      if(request.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});
+      try{return await fila(env).fetch(new Request('https://interno/reposicao/preparar',{method:'POST',body:request.body,duplex:'half'}));}
+      catch{return new Response('Fila indisponível.',{status:503});}
     }
     if (path === '/api/divulgacao') {
       if(request.method!=='GET')return new Response(null,{status:405});
