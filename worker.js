@@ -8,7 +8,8 @@ import {MonitorInscritos} from "./monitor.js";
 import {formatarOferta} from "./formato-oferta.js";
 import {catalogo, paginaCatalogo} from "./catalogo-publico.js";
 import {reposicao} from "./reposicao.js";
-const VERSION = "1.4.3";
+import {rotaTikTok} from "./tiktok.js";
+const VERSION = "1.4.4";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -291,6 +292,7 @@ const fila = env => env.FILA.get(env.FILA.idFromName('principal'));
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env));
     if (path === '/ofertas' || path === '/ofertas/') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       try {return await fila(env).fetch(new Request('https://interno/catalogo-publico',{method:request.method}));}
