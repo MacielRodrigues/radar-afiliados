@@ -15,7 +15,8 @@ import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
 import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
 import {Operacao, registrarCiclo} from "./operacao.js";
 import {paginaDivulgacao} from "./pagina-divulgacao.js";
-const VERSION = "1.4.9";
+import {Rascunhos,envioFoto} from "./rascunhos.js";
+const VERSION = "1.4.10";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -123,6 +124,9 @@ export class Fila {
       erro TEXT, atualizado INTEGER, real_envio INTEGER)`);
     if (!this.sql.exec("PRAGMA table_info(ofertas)").toArray().some(c=>c.name==='validade'))
       this.sql.exec("ALTER TABLE ofertas ADD COLUMN validade INTEGER");
+    if (!this.sql.exec("PRAGMA table_info(ofertas)").toArray().some(c=>c.name==='publicacao_json'))
+      this.sql.exec("ALTER TABLE ofertas ADD COLUMN publicacao_json TEXT");
+    this.rascunhos = new Rascunhos(ctx.storage);
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS diagnosticos(id TEXT PRIMARY KEY, estado TEXT, atualizado INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS limites_operacao(operacao TEXT PRIMARY KEY, atualizado INTEGER NOT NULL)");
@@ -204,12 +208,16 @@ export class Fila {
       sql.exec("UPDATE ofertas SET estado='bloqueada_seguranca',erro='Oferta requer revisão de segurança',atualizado=? WHERE id=?",Date.now(),item.id);
       return;
     }
-    const text = formatarOferta(item);
+    let envio={metodo:'sendMessage',dados:{text:formatarOferta(item)}};
+    if(item.publicacao_json){
+      try{envio=envioFoto(item);}
+      catch{sql.exec("UPDATE ofertas SET estado='bloqueada_seguranca',erro='Foto ou mensagem requer revisão',atualizado=? WHERE id=?",Date.now(),item.id);return;}
+    }
     let estado = 'incerta', erro = 'Confira o canal antes de reenviar', horario = item.horario;
     try {
-      const res = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      const res = await fetch(`https://api.telegram.org/bot${this.env.TELEGRAM_BOT_TOKEN}/${envio.metodo}`, {
         method:'POST', redirect:'error', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({chat_id:CHAT_ID, text}), signal:AbortSignal.timeout(12000)
+        body:JSON.stringify({chat_id:CHAT_ID, ...envio.dados}), signal:AbortSignal.timeout(12000)
       });
       const data = await res.json();
       if (res.ok && data.ok === true && data.result?.message_id) {
@@ -230,6 +238,7 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/api/rascunhos') return this.rascunhos.responder(request,ativo(this.env));
     if (caminho === '/reposicao/preparar') {
       if(request.method!=='POST')return new Response(null,{status:405});
       try{
@@ -355,7 +364,7 @@ async function rotear(request,env) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return paginaDivulgacao(request.method);
     }
-    const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar']);
+    const protegidas = new Set(['/api/rascunhos','/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
       const negado=await protegerAdmin(request,env,chaveAdmin(env));
@@ -448,9 +457,9 @@ async function rotear(request,env) {
       const limite=await limitarOperacao(env,'telegram-teste');if(limite)return limite;
       return Response.json(await executarRadar(env));
     }
-    if (path === '/api/ofertas') {
+    if (path === '/api/ofertas' || path === '/api/rascunhos') {
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
-      try { return await fila(env).fetch(new Request('https://interno/api/ofertas',{method:request.method,body:request.method==='POST'?request.body:undefined,duplex:'half'})); }
+      try { return await fila(env).fetch(new Request('https://interno'+path,{method:request.method,body:request.method==='POST'?request.body:undefined,duplex:'half'})); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
     if (!['/','/index.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
@@ -469,3 +478,4 @@ export default {
     }));
   }
 };
+
