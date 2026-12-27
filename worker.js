@@ -11,6 +11,7 @@ import {reposicao} from "./reposicao.js";
 import {rotaTikTok} from "./tiktok.js";
 import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
 import {conferirSessao, emitirSessao} from "./mfa.js";
+import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
 const VERSION = "1.4.6";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
@@ -328,6 +329,10 @@ async function limitarOperacao(env,operacao){
 
 async function rotear(request,env) {
     const path = new URL(request.url).pathname;
+    if(['/privacidade','/privacidade.html','/configurar-mfa'].includes(path)){
+      if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+      return path==='/configurar-mfa'?paginaConfiguracaoMfa(request.method):paginaPrivacidade(request.method);
+    }
     const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
