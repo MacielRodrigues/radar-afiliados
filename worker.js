@@ -14,6 +14,7 @@ import {conferirSessao, emitirSessao} from "./mfa.js";
 import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
 import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
 import {Operacao, registrarCiclo} from "./operacao.js";
+import {paginaDivulgacao} from "./pagina-divulgacao.js";
 const VERSION = "1.4.9";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
@@ -350,6 +351,10 @@ async function rotear(request,env) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return path==='/configurar-mfa'?paginaConfiguracaoMfa(request.method):paginaPrivacidade(request.method);
     }
+    if(['/divulgacao','/divulgacao.html','/divulgacao/'].includes(path)){
+      if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+      return paginaDivulgacao(request.method);
+    }
     const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
@@ -391,7 +396,7 @@ async function rotear(request,env) {
     }
     if (path === '/api/status') {
       if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
-      const publico={robo:'Radar Afiliados',versao:VERSION,servidor:'online'};
+      const publico={robo:'Radar Afiliados',versao:VERSION,servidor:'online',revisao:'painel-direto'};
       return Response.json(statusPrivado?{...publico,modo:ativo(env)?'produção':'teste',divulgacaoAutomatica:ativo(env),painelConfigurado:!!chaveAdmin(env),shopee:statusShopee(env).estado}:publico);
     }
     if (path === '/api/selecao/preview') {
@@ -448,14 +453,8 @@ async function rotear(request,env) {
       try { return await fila(env).fetch(new Request('https://interno/api/ofertas',{method:request.method,body:request.method==='POST'?request.body:undefined,duplex:'half'})); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
-    if (!['/','/index.html','/divulgacao','/divulgacao.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
+    if (!['/','/index.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
     if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
-    // Cloudflare serve arquivos HTML pela rota canônica sem extensão.
-    // Mantém o endereço antigo funcionando e conserva os cabeçalhos de proteção.
-    if(path==='/divulgacao.html'){
-      const canonica=new URL(request.url);canonica.pathname='/divulgacao';
-      return env.ASSETS.fetch(new Request(canonica,request));
-    }
     return env.ASSETS.fetch(request);
 }
 export default {
