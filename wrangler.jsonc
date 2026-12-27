@@ -40,6 +40,7 @@
   ],
   "previews": {
     "vars": {
+      "RADAR_AUTH_MODE": "access",
       "PUBLICAR": "false",
       "SHOPEE_ENABLED": "false",
       "SHOPEE_CAPTACAO_ENABLED": "false",
