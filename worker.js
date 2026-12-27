@@ -13,7 +13,9 @@ import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, re
 import {conferirSessao, emitirSessao} from "./mfa.js";
 import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
 import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
-const VERSION = "1.4.7";
+import {Operacao, registrarCiclo} from "./operacao.js";
+import {paginaDivulgacao} from "./pagina-divulgacao.js";
+const VERSION = "1.4.9";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -114,6 +116,7 @@ export class Fila {
     this.fluxoShopee = new FluxoShopee(this.sql,env);
     this.divulgacao = new Divulgacao(this.sql,env);
     this.monitor = new MonitorInscritos(this.sql,env,CHAT_ID);
+    this.operacao = new Operacao(this.sql);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ofertas(
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
@@ -260,10 +263,14 @@ export class Fila {
     if (caminho === '/teste-real-status') return request.method==='GET'?this.statusTesteReal():new Response(null,{status:405});
     if (caminho === '/lote-comercial-status') return request.method==='GET'?this.statusLoteComercial():new Response(null,{status:405});
     if (caminho === '/cron') {
-      this.cadastrarLoteComercial();
-      await this.processar();
-      try{await this.divulgacao.executar();}catch{console.log('Falha isolada no módulo de divulgação');}
-      try{await this.monitor.atualizar();}catch{console.log('Falha isolada no monitor de inscritos');}
+      await registrarCiclo(this.operacao,async()=>{
+        this.cadastrarLoteComercial();
+        await this.processar();
+        let estado='ok';
+        try{await this.divulgacao.executar();}catch{estado='parcial';console.log('Falha isolada no módulo de divulgação');}
+        try{await this.monitor.atualizar();}catch{estado='parcial';console.log('Falha isolada no monitor de inscritos');}
+        return estado;
+      });
       return new Response(null,{status:204});
     }
     if (caminho !== '/api/ofertas') return new Response(null,{status:404});
@@ -320,6 +327,7 @@ export class Fila {
       ativo:ativo(this.env),
       resultadoLote,
       reposicao:reposicao(this.sql,Date.now(),ativo(this.env)),
+      operacao:this.operacao.status(),
       totais:rows('SELECT estado,count(*) AS total FROM ofertas GROUP BY estado'),
       ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio,validade FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
     },{headers:{'Cache-Control':'no-store'}});
@@ -342,6 +350,10 @@ async function rotear(request,env) {
     if(['/privacidade','/privacidade.html','/configurar-mfa'].includes(path)){
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return path==='/configurar-mfa'?paginaConfiguracaoMfa(request.method):paginaPrivacidade(request.method);
+    }
+    if(['/divulgacao','/divulgacao.html','/divulgacao/'].includes(path)){
+      if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+      return paginaDivulgacao(request.method);
     }
     const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
@@ -384,7 +396,7 @@ async function rotear(request,env) {
     }
     if (path === '/api/status') {
       if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
-      const publico={robo:'Radar Afiliados',versao:VERSION,servidor:'online'};
+      const publico={robo:'Radar Afiliados',versao:VERSION,servidor:'online',revisao:'painel-direto'};
       return Response.json(statusPrivado?{...publico,modo:ativo(env)?'produção':'teste',divulgacaoAutomatica:ativo(env),painelConfigurado:!!chaveAdmin(env),shopee:statusShopee(env).estado}:publico);
     }
     if (path === '/api/selecao/preview') {
@@ -441,7 +453,7 @@ async function rotear(request,env) {
       try { return await fila(env).fetch(new Request('https://interno/api/ofertas',{method:request.method,body:request.method==='POST'?request.body:undefined,duplex:'half'})); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
-    if (!['/','/index.html','/divulgacao.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
+    if (!['/','/index.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
     if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
     return env.ASSETS.fetch(request);
 }

@@ -36,7 +36,7 @@ assert.match(html,/Produto &lt;script&gt; &amp; teste/);
 assert.doesNotMatch(html,/<script>|erro_privado|segredo_nao_publicar|token_nao_publicar|Expirada|Pendente|Incerteza|Simulacao|Cancelada|Falsa publicação|Domínio externo|URL com desvio/);
 assert.match(html,/https:\/\/meli.la\/teste/);
 assert.match(html,/rel="sponsored noopener noreferrer"/);
-assert.match(html,/href="\/r\/site-proprio"/);
+assert.match(html,/href="\/r\/catalogo-telegram"/);
 assert.equal(await (await get('/ofertas','HEAD')).text(),'');
 assert.equal((await get('/ofertas','POST')).status,405);
 assert.equal((await get('/api/ofertas')).status,401);

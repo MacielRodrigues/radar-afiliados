@@ -23,7 +23,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <h1>Radar Afiliados</h1>
 <small>Painel de gerenciamento</small>
 <p><a href="/privacidade.html" style="color:#86efac">Privacidade</a></p>
-<p><a href="/divulgacao.html" style="color:#86efac">Radar Divulgação →</a></p>
+<p><a href="/divulgacao" style="color:#86efac">Radar Divulgação →</a></p>
 </header>
 <main>
 <section class="card">
@@ -33,6 +33,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <label>Código do autenticador (se ativado)<input id="codigoMfa" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
+<section id="operacao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Funcionamento automático</h3><p id="operacaoEstado" role="status"></p><p id="operacaoHorarios"></p><p id="operacaoResultados"></p><small>O ciclo verifica a fila a cada 15 minutos. Um ciclo concluído não garante postagem ou venda. Atualize o histórico para consultar novamente.</small></section>
 <section id="reposicao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Reposição de ofertas</h3><p id="estoqueStatus" role="status"></p><p id="estoqueDetalhe"></p><button type="button" id="prepararLote">Preparar novo lote</button><small>Meta sugerida: 6 ofertas nas próximas 24 horas. Use somente links oficiais já gerados e revisados.</small>
 <details id="preparacaoInteligente" style="margin-top:14px"><summary>Selecionar e preparar ofertas</summary>
 <p>Cole links de afiliado do Mercado Livre já gerados. Uma oferta por linha: título | link. Opcionalmente acrescente ID MLB | preço | preço original | comissão (%) | avaliação | vendidos.</p>
@@ -132,6 +133,7 @@ async function consultar(evento, acao=null){
     modoAtual = data.ativo;
     limparPreparo();
     renderReposicao(data.reposicao);
+    renderOperacao(data.operacao);
     el('modo').textContent = (data.ativo?'PUBLICAÇÃO REAL':'SIMULAÇÃO')+' · '+
       (data.totais.map(t=>t.estado+' '+t.total).join(' · ')||'Fila vazia');
     el('historico').replaceChildren(...data.ofertas.map(o=>{
@@ -160,8 +162,18 @@ async function consultar(evento, acao=null){
       el('aviso').textContent = 'Lote: '+data.resultadoLote.agendadas+' agendada(s), '+data.resultadoLote.duplicadas+' duplicada(s) ignorada(s).';
       el('lote').reset();
     } else if(enviar) el('aviso').textContent = 'Fila atualizada com sucesso.';
-  } catch(e){ el('aviso').textContent = e.message; modoAtual = null; el('reposicao').hidden=true; }
+  } catch(e){ el('aviso').textContent = e.message; modoAtual = null; el('reposicao').hidden=true; el('operacao').hidden=true; }
   finally { ocupado = false; el('salvar').disabled = modoAtual === null; el('salvarLote').disabled = modoAtual === null; }
+}
+function renderOperacao(r){
+ const sec=el('operacao');sec.hidden=!r;if(!r)return;
+ const estados={sem_registro:'Aguardando primeiro ciclo registrado',executando:'Ciclo em execução',ok:'Último ciclo concluído sem exceções',parcial:'Ciclo concluído com falha em módulo auxiliar',falha:'Falha no último ciclo',atrasado:'Atenção: nenhum ciclo iniciado há mais de 40 minutos',interrompido:'Atenção: último ciclo sem conclusão'};
+ const fmt=t=>t==null?'Ainda não registrado':new Date(t).toLocaleString('pt-BR');
+ const x=r.resultados24h||{};
+ el('operacaoEstado').textContent=estados[r.estado]||'Estado desconhecido';
+ el('operacaoEstado').style.color=r.estado==='ok'?'#86efac':['atrasado','interrompido','falha','parcial'].includes(r.estado)?'#fbbf24':'inherit';
+ el('operacaoHorarios').textContent='Último início: '+fmt(r.ultimoInicio)+' · Último fim: '+fmt(r.ultimoFim)+' · Último ciclo sem exceções: '+fmt(r.ultimoOk);
+ el('operacaoResultados').textContent='Ofertas atualizadas nas últimas 24h (estado atual): '+(x.publicada||0)+' publicada(s), '+(x.simulada||0)+' simulada(s), '+(x.expirada||0)+' expirada(s), '+(x.falhou||0)+' falha(s), '+(x.incerta||0)+' incerta(s), '+(x.bloqueada_seguranca||0)+' bloqueada(s).';
 }
 function renderReposicao(r){
   if(!r){el('reposicao').hidden=true;return;}
@@ -233,7 +245,7 @@ el('lote').onsubmit = evento=>{
 };
 el('agenda').onsubmit = consultar;
 el('atualizar').onclick = consultar;
-el('chave').oninput = ()=>{ sessaoMfa=''; el('codigoMfa').value=''; el('reposicao').hidden=true; modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
+el('chave').oninput = ()=>{ sessaoMfa=''; el('codigoMfa').value=''; el('reposicao').hidden=true; el('operacao').hidden=true; modoAtual = null; el('salvar').disabled = true; el('salvarLote').disabled = true; el('historico').replaceChildren(); el('modo').textContent = 'Consulte o modo antes de agendar.'; };
 async function copiar(){
 try{
 await navigator.clipboard.writeText('https://meli.la/15EmBsR');

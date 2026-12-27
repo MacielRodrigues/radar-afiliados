@@ -1,5 +1,6 @@
 // Campanhas próprias. Não coleta usuários, não pesquisa grupos privados,
 // não envia mensagens diretas, nem publica em destinos sem consentimento.
+import {dataBrasilia} from './monitor.js';
 export const CANAL='https://t.me/radarofertasbrasil277';
 const CANAL_OFERTAS='-1005761750533';
 const DIA=86400000;
@@ -13,6 +14,9 @@ const campanhas=[
   {id:'catalogo-instagram',canal:'Instagram',publico:'Seguidores interessados em compras e economia',chamada:'Veja os produtos publicados recentemente no nosso catálogo Radar Ofertas Brasil.',acao:'Bio e stories próprios · catálogo',destino:'/ofertas'},
   {id:'catalogo-site',canal:'Site',publico:'Leitores de páginas próprias',chamada:'Confira as ofertas recentes do Radar Ofertas Brasil e visite as lojas pelos links oficiais.',acao:'Página própria · catálogo',destino:'/ofertas'}
 ];
+const origemCatalogo={id:'catalogo-telegram',canal:'Site',acao:'Convite dentro do catálogo',destino:CANAL,interno:true};
+const origens=[...campanhas,origemCatalogo];
+const deslocarDia=(dia,n)=>new Date(Date.parse(dia+'T00:00:00Z')+n*DIA).toISOString().slice(0,10);
 const texto=(c,link)=>c.chamada+'\n\n'+link+'\n\nPodemos receber comissão por compras elegíveis. Preços e disponibilidade podem mudar.';
 function basePublica(s){
   try{
@@ -32,26 +36,61 @@ export class Divulgacao {
   constructor(sql,env){
     this.sql=sql;this.env=env;
     sql.exec('CREATE TABLE IF NOT EXISTS divulgacao_cliques(campanha TEXT PRIMARY KEY, total INTEGER NOT NULL DEFAULT 0)');
+    sql.exec('CREATE TABLE IF NOT EXISTS divulgacao_dia(campanha TEXT NOT NULL,dia TEXT NOT NULL,total INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(campanha,dia))');
+    sql.exec('CREATE INDEX IF NOT EXISTS divulgacao_por_dia ON divulgacao_dia(dia)');
+    sql.exec('CREATE TABLE IF NOT EXISTS divulgacao_medicao(id INTEGER PRIMARY KEY CHECK(id=1),inicio TEXT NOT NULL)');
+    sql.exec('INSERT INTO divulgacao_medicao(id,inicio) VALUES(1,?) ON CONFLICT(id) DO NOTHING',dataBrasilia(Date.now()));
     sql.exec('CREATE TABLE IF NOT EXISTS divulgacao_envios(destino TEXT PRIMARY KEY, campanha TEXT NOT NULL, estado TEXT NOT NULL, atualizado INTEGER NOT NULL)');
   }
-  painel(){
+  limparMedicao(agora=Date.now()){
+    const dia=dataBrasilia(agora);
+    if(this.ultimoDiaLimpeza===dia)return;
+    this.sql.exec('DELETE FROM divulgacao_dia WHERE dia<?',deslocarDia(dia,-90));
+    this.ultimoDiaLimpeza=dia;
+  }
+  desempenho(agora=Date.now()){
+    const hoje=dataBrasilia(agora),inicio=deslocarDia(hoje,-6),anterior=deslocarDia(hoje,-13);
+    const desde=this.sql.exec('SELECT inicio FROM divulgacao_medicao WHERE id=1').toArray()[0]?.inicio??hoje;
+    const linhas=this.sql.exec('SELECT campanha,dia,total FROM divulgacao_dia WHERE dia>=? AND dia<=?',anterior,hoje).toArray();
+    const porOrigem=origens.map(o=>{
+      const r=linhas.filter(x=>x.campanha===o.id);
+      return {id:o.id,canal:o.canal,acao:o.acao,semana:r.filter(x=>x.dia>=inicio).reduce((n,x)=>n+x.total,0),
+        anterior:r.filter(x=>x.dia<inicio).reduce((n,x)=>n+x.total,0)};
+    });
+    const canais=[...new Set(origens.map(o=>o.canal))].map(canal=>{
+      const x=porOrigem.filter(o=>o.canal===canal);
+      return {canal,semana:x.reduce((n,o)=>n+o.semana,0),anterior:x.reduce((n,o)=>n+o.anterior,0)};
+    }).sort((a,b)=>b.semana-a.semana||a.canal.localeCompare(b.canal));
+    const dias=Array.from({length:7},(_,i)=>{
+      const dia=deslocarDia(inicio,i);return {dia,total:dia<desde?null:linhas.filter(x=>x.dia===dia).reduce((n,x)=>n+x.total,0)};
+    });
+    return {desde,hoje,inicio,anterior,coberturaAtual:desde<inicio,coberturaAnterior:desde<anterior,canais,porOrigem,dias,
+      semana:canais.reduce((n,o)=>n+o.semana,0),semanaAnterior:canais.reduce((n,o)=>n+o.anterior,0)};
+  }
+  painel(agora=Date.now()){
     const cliques=new Map(this.sql.exec('SELECT campanha,total FROM divulgacao_cliques').toArray().map(x=>[x.campanha,x.total]));
     const envios=this.sql.exec('SELECT estado,count(*) AS total FROM divulgacao_envios GROUP BY estado').toArray();
     const lista=campanhas.map(c=>({...c,caminho:'/r/'+c.id,cliques:cliques.get(c.id)||0}));
-    const total=lista.reduce((n,c)=>n+c.cliques,0);
-    const lider=[...lista].sort((a,b)=>b.cliques-a.cliques)[0];
+    const total=lista.reduce((n,c)=>n+c.cliques,0)+(cliques.get(origemCatalogo.id)||0);
     return {canal:CANAL,automatico:enabled(this.env),destinosAutorizados:destinos(this.env).length,cliques:total,
-      campanhas:lista,envios,recomendacao:total===0?'Comece com uma publicação própria ou parceria autorizada.':
-      lider.canal+' tem mais acessos registrados ('+lider.cliques+'). Avalie a qualidade antes de priorizar; cliques não representam inscritos únicos ou vendas.'};
+      campanhas:lista,envios,desempenho:this.desempenho(agora),conviteCatalogo:cliques.get(origemCatalogo.id)||0,recomendacao:total===0?'Comece com uma publicação própria ou parceria autorizada.':
+      'Consulte os acessos recentes por canal. Acessos podem incluir robôs e prévias, não representam inscritos únicos ou vendas.'};
   }
-  redirecionar(id,method){
-    const campanha=campanhas.find(c=>c.id===id);
+  redirecionar(id,method,agora=Date.now()){
+    const campanha=origens.find(c=>c.id===id);
     if(!campanha)return new Response('Campanha não encontrada.',{status:404});
     if(!['GET','HEAD'].includes(method))return new Response(null,{status:405});
-    if(method==='GET')this.sql.exec('INSERT INTO divulgacao_cliques(campanha,total) VALUES(?,1) ON CONFLICT(campanha) DO UPDATE SET total=total+1',id);
+    if(method==='GET'){
+      this.sql.exec('INSERT INTO divulgacao_cliques(campanha,total) VALUES(?,1) ON CONFLICT(campanha) DO UPDATE SET total=total+1',id);
+      try{
+        this.sql.exec('INSERT INTO divulgacao_dia(campanha,dia,total) VALUES(?,?,1) ON CONFLICT(campanha,dia) DO UPDATE SET total=total+1',id,dataBrasilia(agora));
+        this.limparMedicao(agora);
+      }catch{console.log('Falha local na medição diária de campanhas');}
+    }
     return new Response(null,{status:302,headers:{Location:campanha.destino||CANAL,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
   async executar(enviar=fetch,agora=Date.now()){
+    try{this.limparMedicao(agora);}catch{console.log('Falha local na limpeza da medição diária');}
     if(!enabled(this.env))return {estado:'desativado',chamadas:0};
     const c=campanhas[0],sql=this.sql;
     const link=basePublica(this.env.DIVULGACAO_BASE_URL)+'/r/'+c.id;
