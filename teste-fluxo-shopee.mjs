@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import worker,{Fila} from './worker.js';
 const db=new DatabaseSync(':memory:');
 const sql={exec(q,...params){const rows=db.prepare(q).all(...params);return {toArray:()=>rows};}};
-const env={RADAR_ADMIN:'teste',PUBLICAR:'true',TELEGRAM_BOT_TOKEN:'ficticio',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'ficticio'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'teste',PUBLICAR:'true',TELEGRAM_BOT_TOKEN:'ficticio',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'ficticio'};
 const fila=new Fila({storage:{sql}},env);env.FILA={idFromName:x=>x,get:()=>fila};
 const request=(method='POST',key='teste')=>new Request('https://local/api/shopee/fluxo',{method,headers:{Authorization:'Bearer '+key}});
 let calls=0;

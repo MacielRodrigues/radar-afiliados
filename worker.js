@@ -10,7 +10,8 @@ import {catalogo, paginaCatalogo} from "./catalogo-publico.js";
 import {reposicao} from "./reposicao.js";
 import {rotaTikTok} from "./tiktok.js";
 import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
-const VERSION = "1.4.5";
+import {conferirSessao, emitirSessao} from "./mfa.js";
+const VERSION = "1.4.6";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -224,6 +225,13 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/mfa/reservar' && request.method==='POST') {
+      const counter=Number(request.headers.get('X-Radar-Counter'));
+      const now=Math.floor(Date.now()/30000);
+      if(!Number.isSafeInteger(counter)||counter<now-2||counter>now+2)return new Response(null,{status:400});
+      const resultado=this.sql.exec("INSERT INTO limites_operacao(operacao,atualizado) VALUES('mfa-counter',?) ON CONFLICT(operacao) DO UPDATE SET atualizado=excluded.atualizado WHERE atualizado<excluded.atualizado RETURNING atualizado",counter).toArray();
+      return new Response(null,{status:resultado.length?204:409});
+    }
     if (caminho === '/catalogo-publico') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
       return paginaCatalogo(catalogo(this.sql),request.method);
@@ -320,11 +328,22 @@ async function limitarOperacao(env,operacao){
 
 async function rotear(request,env) {
     const path = new URL(request.url).pathname;
-    const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status']);
+    const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
       const negado=await protegerAdmin(request,env,chaveAdmin(env));
       if(negado)return negado;
+      if(path==='/api/admin/sessao'){
+        if(request.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});
+        return emitirSessao(request,env,chaveAdmin(env),async counter=>{
+          try{
+            const r=await fila(env).fetch(new Request('https://interno/mfa/reservar',{method:'POST',headers:{'X-Radar-Counter':String(counter)}}));
+            return r.status===204?true:r.status===409?false:null;
+          }catch{return null;}
+        });
+      }
+      const mfa=await conferirSessao(request,env,chaveAdmin(env));
+      if(mfa)return mfa;
     }
     if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env));
     if (path === '/ofertas' || path === '/ofertas/') {
@@ -399,10 +418,10 @@ async function rotear(request,env) {
     }
     if (path === '/api/ofertas') {
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
-      try { return await fila(env).fetch(request); }
+      try { return await fila(env).fetch(new Request('https://interno/api/ofertas',{method:request.method,body:request.method==='POST'?request.body:undefined,duplex:'half'})); }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
-    if (!['/','/index.html','/divulgacao.html'].includes(path)) return new Response(null,{status:404});
+    if (!['/','/index.html','/divulgacao.html','/privacidade.html'].includes(path)) return new Response(null,{status:404});
     if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
     return env.ASSETS.fetch(request);
 }

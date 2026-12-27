@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {captarShopee, normalizarProduto} from './captacao.js';
 import worker from './worker.js';
 const agora=Date.now(), sec=Math.floor(agora/1000);
-const env={RADAR_ADMIN:'teste',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'ficticio'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'teste',SHOPEE_APP_ID:'123',SHOPEE_APP_SECRET:'ficticio'};
 const item=(itemId,alt={})=>({itemId,productName:'Produto fictício',priceMin:'20.00',priceMax:'25.00',commissionRate:'0.1',
  sales:50,ratingStar:'4.8',priceDiscountRate:30,periodStartTime:sec-1,periodEndTime:sec+600,
  productLink:'https://shopee.com.br/produto-i.1.'+itemId,offerLink:'https://s.shopee.com.br/abc',...alt});

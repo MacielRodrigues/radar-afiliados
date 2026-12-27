@@ -17,7 +17,7 @@ assert.equal(selecionarOfertas(itens,{agora,limit:1}).selecionados.length,1);
 assert.equal(selecionarOfertas([obj('x'),obj('x',{verificadoEm:agora-1,preco:30})],{agora}).selecionados[0].preco,60);
 assert.throws(()=>selecionarOfertas(Array(201).fill(base)));
 assert.throws(()=>selecionarOfertas([],{limit:0}));
-const env={RADAR_ADMIN:'controle',PUBLICAR:'true',TELEGRAM_BOT_TOKEN:'ficticio'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'controle',PUBLICAR:'true',TELEGRAM_BOT_TOKEN:'ficticio'};
 let chamadas=0;
 globalThis.fetch=()=>{chamadas++;throw Error('Rede não permitida');};
 const req=(auth,body)=>new Request('https://teste.invalid/api/selecao/preview',{method:'POST',headers:{Authorization:auth},body:JSON.stringify(body)});

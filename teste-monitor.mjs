@@ -5,7 +5,7 @@ import {MonitorInscritos,dataBrasilia} from './monitor.js';
 import {formatarOferta} from './formato-oferta.js';
 const db=new DatabaseSync(':memory:');
 const sql={exec(q,...params){const rows=db.prepare(q).all(...params);return {toArray:()=>rows};}};
-const env={RADAR_ADMIN:'teste',TELEGRAM_BOT_TOKEN:'ficticio'};
+const env={RADAR_RATE_LIMIT:{limit:async()=>({success:true})},RADAR_ADMIN:'teste',TELEGRAM_BOT_TOKEN:'ficticio'};
 const fila=new Fila({storage:{sql}},env);env.FILA={idFromName:x=>x,get:()=>fila};
 const monitor=fila.monitor;
 let calls=0,total=2,erro=false;

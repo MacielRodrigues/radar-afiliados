@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import worker,{Fila} from './worker.js';
+import {conferirSessao} from './mfa.js';
+import {readFileSync} from 'node:fs';
+const db=new DatabaseSync(':memory:');
+const sql={exec(query,...args){const rows=db.prepare(query).all(...args);return {toArray:()=>rows};}};
+const env={RADAR_ADMIN:'admin-ficticio',RADAR_RATE_LIMIT:{limit:async()=>({success:true})},ASSETS:{fetch:async()=>new Response(readFileSync('public/privacidade.html','utf8'),{headers:{'Content-Type':'text/html'}})}};
+const fila=new Fila({storage:{sql}},env);
+env.FILA={idFromName:x=>x,get:()=>fila};
+const original=Date.now;
+const now=Date.parse('2026-12-27T15:00:07Z');Date.now=()=>now;
+const req=(path,method='GET',headers={})=>worker.fetch(new Request('https://local'+path,{method,headers}),env);
+const auth={Authorization:'Bearer admin-ficticio'};
+const login=code=>req('/api/admin/sessao','POST',{...auth,'X-Radar-Code':code});
+const key=Buffer.from('12345678901234567890');
+const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+let acc=0,bits=0,b32='';
+for(const b of key){acc=(acc<<8)|b;bits+=8;while(bits>=5){bits-=5;b32+=alphabet[(acc>>>bits)&31];}}
+const c=Buffer.alloc(8);c.writeBigUInt64BE(BigInt(Math.floor(now/30000)));
+const mac=createHmac('sha1',key).update(c).digest(), code=String((mac.readUInt32BE(mac.at(-1)&15)&0x7fffffff)%1000000).padStart(6,'0');
+let network=0;globalThis.fetch=async()=>{network++;throw Error('Rede não permitida');};
+try {
+ assert.equal((await req('/api/status')).status,200);
+ assert.equal((await req('/api/ofertas','GET',auth)).status,200);
+ assert.deepEqual(await (await login('000000')).json(),{mfa:false});
+ env.RADAR_MFA_REQUIRED='true';
+ assert.equal((await req('/api/ofertas','GET',auth)).status,503);
+ env.RADAR_MFA_SECRET='invalido';
+ assert.equal((await login(code)).status,503);
+ env.RADAR_MFA_SECRET=b32;
+ assert.equal((await req('/api/status')).status,200);
+ assert.equal((await req('/api/tiktok/status','GET',auth)).status,401);
+ for(const path of ['/api/ofertas','/api/divulgacao','/api/shopee/status','/api/selecao/preview','/api/status','/api/teste-real-status','/api/lote-comercial-status','/api/teste-telegram']){
+  const r=await req(path,'GET',auth);
+  assert.equal(r.status,401,path);assert.equal(r.headers.get('X-Radar-MFA'),'required');
+ }
+ assert.equal((await req('/mfa/reservar','POST',auth)).status,404);
+ assert.equal((await req('/api/admin/sessao','POST',{'X-Radar-Code':code})).status,401);
+ assert.equal((await login(code==='000000'?'000001':'000000')).status,401);
+ const attempts=await Promise.all([login(code),login(code)]);
+ assert.deepEqual(attempts.map(r=>r.status).sort(),[200,401]);
+ const good=attempts.find(r=>r.status===200);
+ assert.match(good.headers.get('cache-control'),/no-store/);
+ const {sessao,expiraEm,mfa}=await good.json();
+ assert.equal(mfa,true);assert.equal(expiraEm,600);assert.ok(!sessao.includes(b32));
+ const headers={...auth,'X-Radar-Session':sessao};
+ assert.equal((await req('/api/ofertas','GET',headers)).status,200);
+ assert.equal((await req('/api/tiktok/status','GET',headers)).status,200);
+ assert.equal((await req('/api/status','GET',headers)).status,200);
+ assert.equal((await req('/api/ofertas','GET',{'X-Radar-Session':sessao})).status,401);
+ const forged=sessao.slice(0,-1)+(sessao.endsWith('0')?'1':'0');
+ assert.equal((await req('/api/ofertas','GET',{...auth,'X-Radar-Session':forged})).status,401);
+ const expire=await conferirSessao(new Request('https://local',{headers}),env,env.RADAR_ADMIN,now+600000);
+ assert.equal(expire.status,401);
+ assert.equal((await login(code)).status,401);
+ assert.equal((await req('/api/tiktok/callback?code=privado')).status,503);
+ assert.equal((await req('/ofertas')).status,200);
+ const policy=await req('/privacidade.html');
+ assert.equal(policy.status,200);assert.match(policy.headers.get('content-security-policy'),/default-src 'none'/);assert.match(await policy.text(),/Aviso de privacidade/);
+ env.RADAR_RATE_LIMIT={limit:async()=>({success:false})};
+ assert.equal((await login(code)).status,429);
+ assert.equal(network,0);
+ // Setting the seed alone also enables MFA, avoiding a silent misconfiguration.
+ delete env.RADAR_MFA_REQUIRED;
+ env.RADAR_RATE_LIMIT={limit:async()=>({success:true})};
+ assert.equal((await req('/api/ofertas','GET',auth)).status,401);
+ env.RADAR_ADMIN='rotacionada';
+ assert.equal((await req('/api/ofertas','GET',{Authorization:'Bearer rotacionada','X-Radar-Session':sessao})).status,401);
+} finally {Date.now=original;}
+console.log('MFA: ativação explícita, falha segura, rotas, código único, concorrência, sessão, expiração, rate limit, rotação, privacidade e nenhuma chamada externa.');

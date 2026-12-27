@@ -81,7 +81,7 @@ export function reforcarResposta(response,path) {
   if(!h.has('Content-Security-Policy')){
     // Painéis legados usam scripts/estilos inline; isolar scripts externos e frames.
     const painel=['/','/index.html','/divulgacao.html'].includes(path);
-    h.set('Content-Security-Policy',painel?"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+    h.set('Content-Security-Policy',path==='/privacidade.html'?"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'":painel?"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
   }
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers:h});
 }
