@@ -13,7 +13,8 @@ import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, re
 import {conferirSessao, emitirSessao} from "./mfa.js";
 import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
 import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
-const VERSION = "1.4.7";
+import {Operacao, registrarCiclo} from "./operacao.js";
+const VERSION = "1.4.8";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -114,6 +115,7 @@ export class Fila {
     this.fluxoShopee = new FluxoShopee(this.sql,env);
     this.divulgacao = new Divulgacao(this.sql,env);
     this.monitor = new MonitorInscritos(this.sql,env,CHAT_ID);
+    this.operacao = new Operacao(this.sql);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ofertas(
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
@@ -260,10 +262,14 @@ export class Fila {
     if (caminho === '/teste-real-status') return request.method==='GET'?this.statusTesteReal():new Response(null,{status:405});
     if (caminho === '/lote-comercial-status') return request.method==='GET'?this.statusLoteComercial():new Response(null,{status:405});
     if (caminho === '/cron') {
-      this.cadastrarLoteComercial();
-      await this.processar();
-      try{await this.divulgacao.executar();}catch{console.log('Falha isolada no módulo de divulgação');}
-      try{await this.monitor.atualizar();}catch{console.log('Falha isolada no monitor de inscritos');}
+      await registrarCiclo(this.operacao,async()=>{
+        this.cadastrarLoteComercial();
+        await this.processar();
+        let estado='ok';
+        try{await this.divulgacao.executar();}catch{estado='parcial';console.log('Falha isolada no módulo de divulgação');}
+        try{await this.monitor.atualizar();}catch{estado='parcial';console.log('Falha isolada no monitor de inscritos');}
+        return estado;
+      });
       return new Response(null,{status:204});
     }
     if (caminho !== '/api/ofertas') return new Response(null,{status:404});
@@ -320,6 +326,7 @@ export class Fila {
       ativo:ativo(this.env),
       resultadoLote,
       reposicao:reposicao(this.sql,Date.now(),ativo(this.env)),
+      operacao:this.operacao.status(),
       totais:rows('SELECT estado,count(*) AS total FROM ofertas GROUP BY estado'),
       ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio,validade FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
     },{headers:{'Cache-Control':'no-store'}});
