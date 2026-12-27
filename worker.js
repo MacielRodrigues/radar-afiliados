@@ -10,7 +10,8 @@ import {catalogo, paginaCatalogo} from "./catalogo-publico.js";
 import {reposicao} from "./reposicao.js";
 import {rotaTikTok} from "./tiktok.js";
 import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
-const VERSION = "1.4.5";
+import {modoIdentidade, autorizarIdentidade} from "./identidade.js";
+const VERSION = "1.4.6-auth-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -318,15 +319,30 @@ async function limitarOperacao(env,operacao){
   return new Response('Proteção temporariamente indisponível.',{status:503});
 }
 
-async function rotear(request,env) {
+async function rotear(request,env,ctx) {
     const path = new URL(request.url).pathname;
     const protegidas = new Set(['/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status']);
-    const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
-    if (protegidas.has(path)||statusPrivado) {
-      const negado=await protegerAdmin(request,env,chaveAdmin(env));
-      if(negado)return negado;
+    const modo=modoIdentidade(env);
+    const painel=['/','/index.html','/divulgacao.html'].includes(path);
+    const statusPrivado=path==='/api/status' && (request.headers.has('Authorization')||(modo==='access'&&!!ctx?.access));
+    let identidade=null;
+    if (protegidas.has(path)||statusPrivado||(painel&&modo!=='legacy')||path==='/api/sessao') {
+      if(modo==='invalid') return new Response('Proteção indisponível.',{status:503});
+      if(modo==='access'){
+        const resultado=await autorizarIdentidade(request,env,ctx,path,{painel:painel||path==='/api/sessao'});
+        if(resultado.error)return resultado.error;
+        identidade=resultado;
+      }else{
+        if(path==='/api/sessao')return Response.json({modo:'legacy'});
+        const negado=await protegerAdmin(request,env,chaveAdmin(env));
+        if(negado)return negado;
+      }
     }
-    if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env));
+    if(path==='/api/sessao'){
+      if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
+      return Response.json({modo:'access',perfil:identidade.role});
+    }
+    if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env),!!identidade);
     if (path === '/ofertas' || path === '/ofertas/') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       try {return await fila(env).fetch(new Request('https://interno/catalogo-publico',{method:request.method}));}
@@ -399,7 +415,10 @@ async function rotear(request,env) {
     }
     if (path === '/api/ofertas') {
       if (!['GET','POST'].includes(request.method)) return new Response(null,{status:405});
-      try { return await fila(env).fetch(request); }
+      try {
+        const interno=new Request('https://interno/api/ofertas',{method:request.method,headers:{'Content-Type':request.headers.get('Content-Type')||'application/json'},...(request.method==='POST'?{body:request.body,duplex:'half'}: {})});
+        return await fila(env).fetch(interno);
+      }
       catch { return new Response('Fila indisponível.',{status:503}); }
     }
     if (!['/','/index.html','/divulgacao.html'].includes(path)) return new Response(null,{status:404});
@@ -407,9 +426,9 @@ async function rotear(request,env) {
     return env.ASSETS.fetch(request);
 }
 export default {
-  async fetch(request,env){
+  async fetch(request,env,ctx){
     const path=new URL(request.url).pathname;
-    try{return reforcarResposta(await rotear(request,env),path);}
+    try{return reforcarResposta(await rotear(request,env,ctx),path);}
     catch{return reforcarResposta(new Response('Serviço temporariamente indisponível.',{status:503}),path);}
   },
   async scheduled(event, env, ctx) {
