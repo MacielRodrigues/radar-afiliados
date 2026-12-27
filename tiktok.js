@@ -1,4 +1,5 @@
 // Preparação isolada do TikTok Shop. Não autoriza contas, troca tokens nem chama APIs.
+import {conferirAdmin} from "./seguranca.js";
 const escopos = Object.freeze(['creator.affiliate.info','creator.showcase.read']);
 const headers = Object.freeze({
   'Cache-Control':'no-store, max-age=0',
@@ -16,10 +17,10 @@ export function statusTikTok(env) {
     proximoPasso:'Revisao de seguranca e privacidade, permissao de criador e contrato OAuth validado.'
   };
 }
-export function rotaTikTok(request, env, chaveAdmin) {
+export async function rotaTikTok(request, env, chaveAdmin) {
   const path = new URL(request.url).pathname;
   if (path === '/api/tiktok/status') {
-    if (!chaveAdmin || request.headers.get('Authorization') !== 'Bearer '+chaveAdmin)
+    if (!(await conferirAdmin(request,chaveAdmin)))
       return new Response('Acesso negado.', {status:401,headers});
     if (request.method !== 'GET')
       return new Response(null,{status:405,headers:{...headers,Allow:'GET'}});
