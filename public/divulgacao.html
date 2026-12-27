@@ -8,6 +8,7 @@
 <div id="dados" hidden><div class="stats"><section><span class="muted">Acessos registrados</span><div class="stat" id="cliques">0</div></section><section><span class="muted">Destinos autorizados</span><div class="stat" id="destinos">0</div></section></div>
 <section style="margin-top:14px"><h2>Inscritos no Telegram</h2><div class="stat" id="inscritos">—</div><p id="variacao" class="muted"></p><p id="monitorStatus" class="muted"></p><div id="historicoInscritos"></div></section>
 <section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
+<section><h2>Desempenho dos últimos 7 dias</h2><div class="stat" id="semanaAcessos">—</div><p id="semanaComparacao" class="muted"></p><div id="canaisRecentes"></div><p id="conviteCatalogo" class="muted"></p><details><summary>Acessos por dia e origem</summary><div id="diasRecentes"></div><div id="origensRecentes"></div></details><p class="muted">Contagem de acessos, não de pessoas únicas, inscrições ou vendas. Hoje e o primeiro dia de medição podem estar incompletos. Os dias anteriores ao início da medição não são estimados.</p></section>
 <h2>Campanhas</h2><div id="lista"></div></div></main>
 <script>
 let sessaoMfa='';
@@ -43,7 +44,24 @@ function arte(c,url){
  g.font='25px system-ui';g.fillText('Link de afiliado • Podemos receber comissão',70,965);
  const a=document.createElement('a');a.download='radar-'+c.id+'.png';a.href=canvas.toDataURL('image/png');a.click();
 }
+function renderDesempenho(data){
+ const d=data.desempenho;if(!d)return;
+ el('semanaAcessos').textContent=d.semana+' acesso(s)';
+ el('semanaComparacao').textContent='Medição diária iniciada em '+d.desde.split('-').reverse().join('/')+'. '+(d.coberturaAtual&&d.coberturaAnterior?'Semana anterior: '+d.semanaAnterior+' acesso(s). Variação: '+(d.semana-d.semanaAnterior>0?'+':'')+(d.semana-d.semanaAnterior)+'.':'Ainda não há dois períodos completos para comparar.');
+ const maior=Math.max(1,...d.canais.map(c=>c.semana));
+ el('canaisRecentes').replaceChildren(...d.canais.map(c=>{
+  const bloco=elemento('div','');bloco.style.margin='10px 0';
+  bloco.append(elemento('p',c.canal+' — '+c.semana+' acesso(s)'));
+  const pista=elemento('div','');pista.style.cssText='height:8px;background:#e4eee7;border-radius:8px;overflow:hidden';
+  const barra=elemento('div','');barra.style.cssText='height:8px;background:#187446;border-radius:8px;width:'+Math.round(100*c.semana/maior)+'%';
+  pista.append(barra);bloco.append(pista);return bloco;
+ }));
+ el('conviteCatalogo').textContent='Do catálogo para o Telegram: '+data.conviteCatalogo+' acesso(s) acumulado(s), sem comprovar inscrição.';
+ el('diasRecentes').replaceChildren(...d.dias.map(x=>elemento('p',x.dia.split('-').reverse().join('/')+' — '+(x.total===null?'sem medição':x.total+' acesso(s)'),'muted')));
+ el('origensRecentes').replaceChildren(...d.porOrigem.map(x=>elemento('p',x.canal+' · '+x.acao+' — '+x.semana+' acesso(s)','muted')));
+}
 function render(data){
+ renderDesempenho(data);
  const m=data.inscritos;
  el('inscritos').textContent=m?.atual??'—';
  el('variacao').textContent=m?.variacao==null?'Aguardando duas medições válidas.':(m.variacao>0?'+':'')+m.variacao+' inscrito(s) desde '+m.desde;

@@ -14,7 +14,7 @@ import {conferirSessao, emitirSessao} from "./mfa.js";
 import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
 import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
 import {Operacao, registrarCiclo} from "./operacao.js";
-const VERSION = "1.4.8";
+const VERSION = "1.4.9";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
