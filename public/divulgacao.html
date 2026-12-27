@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f3f6f3;color:#18382a}header{background:#133b2c;color:#fff;padding:24px 20px}header a{color:#b7e8c6;font-size:14px}h1{margin:14px 0 0;font-size:27px}h2{font-size:18px;margin:0 0 14px}main{max-width:960px;margin:auto;padding:20px}section,article{background:#fff;border:1px solid #dfe8df;border-radius:16px;padding:18px;margin-bottom:14px}label{font-size:14px;font-weight:600}input{display:block;padding:12px;width:100%;margin:8px 0;border:1px solid #b8c9be;border-radius:10px;font-size:16px}button{border:0;border-radius:10px;background:#187446;color:white;padding:12px 15px;font-weight:600;font-size:14px;cursor:pointer}button.secondary{background:#edf4ee;color:#19482e}button:disabled{opacity:.5}.buttons{display:flex;gap:8px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px} .stats section{margin:0}.stat{font-size:30px;font-weight:750}.muted{font-size:13px;color:#52695b}article h3{margin:0;font-size:17px}article .badge{font-size:12px;font-weight:650;color:#17673f;background:#e4f4e7;padding:5px 9px;border-radius:20px;display:inline-block;margin-top:8px}article p{white-space:pre-line;line-height:1.5}#aviso{min-height:22px;font-size:14px}#lista{margin-top:18px} @media(max-width:450px){main{padding:14px}.stats{gap:8px}.stats section{padding:12px}}
 </style></head>
 <body><header><a href="/">← Radar Afiliados</a><h1>Radar Divulgação</h1><p>Campanhas e acompanhamento do canal</p></header>
-<main><section><label for="chave">Chave do painel</label><input id="chave" type="password" autocomplete="off"><button id="atualizar">Consultar campanhas</button><p id="aviso" role="status"></p></section>
+<main><section><label id="chaveLabel" for="chave">Chave do painel</label><input id="chave" type="password" autocomplete="off"><p id="sessaoInfo" role="status" hidden></p><button id="atualizar">Consultar campanhas</button><p id="aviso" role="status"></p></section>
 <div id="dados" hidden><div class="stats"><section><span class="muted">Acessos registrados</span><div class="stat" id="cliques">0</div></section><section><span class="muted">Destinos autorizados</span><div class="stat" id="destinos">0</div></section></div>
 <section style="margin-top:14px"><h2>Inscritos no Telegram</h2><div class="stat" id="inscritos">—</div><p id="variacao" class="muted"></p><p id="monitorStatus" class="muted"></p><div id="historicoInscritos"></div></section>
 <section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
@@ -42,10 +42,17 @@ function render(data){
   }a.append(b);el('lista').append(a);
  }el('dados').hidden=false;
 }
+let perfilSessao='legacy';
+async function iniciarSessao(){
+ try{const r=await fetch('/api/sessao',{cache:'no-store'});if(!r.ok)return;
+ const data=await r.json();if(data.modo==='access'){perfilSessao=data.perfil;el('chave').value='';el('chave').hidden=true;el('chaveLabel').hidden=true;el('sessaoInfo').hidden=false;el('sessaoInfo').textContent='Sessão individual · '+perfilSessao;}}
+ catch{/* O servidor continua aplicando a autorização. */}
+}
 el('atualizar').onclick=async()=>{el('atualizar').disabled=true;el('aviso').textContent='Consultando…';try{
- const r=await fetch('/api/divulgacao',{headers:{Authorization:'Bearer '+el('chave').value},cache:'no-store'});
- if(!r.ok)throw Error(r.status===401?'Chave inválida.':'Painel indisponível.');
+ const r=await fetch('/api/divulgacao',{headers:perfilSessao==='legacy'?{Authorization:'Bearer '+el('chave').value}:{},cache:'no-store'});
+ if(!r.ok)throw Error(r.status===401?'Autenticação necessária.':r.status===403?'Acesso não permitido.':'Painel indisponível.');
  render(await r.json());el('aviso').textContent='Atualizado.';
 }catch(e){el('dados').hidden=true;el('aviso').textContent=e.message}finally{el('atualizar').disabled=false}};
 el('chave').oninput=()=>{el('dados').hidden=true;el('lista').replaceChildren()};
+iniciarSessao();
 </script></body></html>
