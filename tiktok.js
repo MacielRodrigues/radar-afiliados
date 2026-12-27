@@ -17,10 +17,10 @@ export function statusTikTok(env) {
     proximoPasso:'Revisao de seguranca e privacidade, permissao de criador e contrato OAuth validado.'
   };
 }
-export async function rotaTikTok(request, env, chaveAdmin) {
+export async function rotaTikTok(request, env, chaveAdmin, identidadeVerificada=false) {
   const path = new URL(request.url).pathname;
   if (path === '/api/tiktok/status') {
-    if (!(await conferirAdmin(request,chaveAdmin)))
+    if (!identidadeVerificada && !(await conferirAdmin(request,chaveAdmin)))
       return new Response('Acesso negado.', {status:401,headers});
     if (request.method !== 'GET')
       return new Response(null,{status:405,headers:{...headers,Allow:'GET'}});
