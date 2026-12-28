@@ -9,6 +9,7 @@
 <section style="margin-top:14px"><h2>Inscritos no Telegram</h2><div class="stat" id="inscritos">—</div><p id="variacao" class="muted"></p><p id="monitorStatus" class="muted"></p><div id="historicoInscritos"></div></section>
 <section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
 <section><h2>Desempenho dos últimos 7 dias</h2><div class="stat" id="semanaAcessos">—</div><p id="semanaComparacao" class="muted"></p><div id="canaisRecentes"></div><p id="conviteCatalogo" class="muted"></p><details><summary>Acessos por dia e origem</summary><div id="diasRecentes"></div><div id="origensRecentes"></div></details><p class="muted">Contagem de acessos, não de pessoas únicas, inscrições ou vendas. Hoje e o primeiro dia de medição podem estar incompletos. Os dias anteriores ao início da medição não são estimados.</p></section>
+<section><h2>Cliques nos produtos · últimos 7 dias</h2><div class="stat" id="totalProdutos">—</div><div id="produtosRecentes"></div><p class="muted">Cliques no botão do catálogo, não vendas nem visitantes únicos. O navegador pode bloquear a medição e os limites podem reduzir a contagem. Não há atribuição individual de produto a canal.</p></section>
 <h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
 <script>
 let sessaoMfa='';
@@ -77,6 +78,10 @@ function renderDesempenho(data){
 }
 function render(data){
  renderDesempenho(data);
+ const p=data.cliquesProduto;
+ el('totalProdutos').textContent=p?p.total+' clique(s)':'—';
+ el('produtosRecentes').replaceChildren(...(p?.produtos??[]).map(x=>elemento('p',x.titulo+' — '+x.cliques+' clique(s)','muted')));
+ if(p&&!p.produtos.length)el('produtosRecentes').append(elemento('p','Nenhum clique registrado no período.','muted'));
  const m=data.inscritos;
  el('inscritos').textContent=m?.atual??'—';
  el('variacao').textContent=m?.variacao==null?'Aguardando duas medições válidas.':(m.variacao>0?'+':'')+m.variacao+' inscrito(s) desde '+m.desde;

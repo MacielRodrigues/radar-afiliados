@@ -19,7 +19,8 @@ import {Rascunhos,envioFoto} from "./rascunhos.js";
 import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
 import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
-const VERSION = "1.5.8-preview";
+import {CliquesProduto,scriptCliques} from "./cliques-produto.js";
+const VERSION = "1.5.9-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -133,6 +134,7 @@ export class Fila {
     if (!this.sql.exec("PRAGMA table_info(ofertas)").toArray().some(c=>c.name==='publicacao_json'))
       this.sql.exec("ALTER TABLE ofertas ADD COLUMN publicacao_json TEXT");
     this.rascunhos = new Rascunhos(ctx.storage);
+    this.cliquesProduto = new CliquesProduto(this.sql);
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS diagnosticos(id TEXT PRIMARY KEY, estado TEXT, atualizado INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS limites_operacao(operacao TEXT PRIMARY KEY, atualizado INTEGER NOT NULL)");
@@ -279,8 +281,12 @@ export class Fila {
       const u=new URL(request.url);
       return paginaCatalogo(catalogo(this.sql),request.method,200,{filtros:filtrosCatalogo(u.searchParams),indexavel:u.searchParams.get("indexavel")==="1"});
     }
+    if (caminho === '/catalogo-clique' && request.method==='POST'){
+      const body=await request.json();
+      return new Response(null,{status:this.cliquesProduto.registrar(body.id)?204:404});
+    }
     if (caminho === '/divulgacao-painel' && request.method==='GET')
-      return Response.json({...this.divulgacao.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
+      return Response.json({...this.divulgacao.painel(),cliquesProduto:this.cliquesProduto.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
     if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method);
     if (caminho === '/shopee-fluxo') {
       if(request.method==='GET')return Response.json(this.fluxoShopee.status(),{headers:{'Cache-Control':'no-store'}});
@@ -298,6 +304,7 @@ export class Fila {
         this.cadastrarLoteComercial();
         await this.processar();
         let estado='ok';
+        try{this.cliquesProduto.limpar();}catch{console.log('Falha isolada na limpeza de cliques de produto');}
         try{await this.divulgacao.executar();}catch{estado='parcial';console.log('Falha isolada no módulo de divulgação');}
         try{await this.monitor.atualizar();}catch{estado='parcial';console.log('Falha isolada no monitor de inscritos');}
         return estado;
@@ -437,6 +444,26 @@ async function rotear(request,env) {
       catch{return new Response('Diagnóstico indisponível.',{status:503});}
     }
     if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env));
+    if(path==='/catalogo-cliques.js'){
+      if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
+      const r=scriptCliques();return request.method==='HEAD'?new Response(null,{headers:r.headers}):r;
+    }
+    if(path==='/api/catalogo/clique'){
+      if(request.method!=='POST')return new Response(null,{status:405});
+      // Sem cookies e sem IP: limite agregado, separado da autenticação administrativa.
+      if(request.headers.get('Origin')!==url.origin||
+         (request.headers.has('Sec-Fetch-Site')&&request.headers.get('Sec-Fetch-Site')!=='same-origin'))return new Response(null,{status:403});
+      if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return new Response(null,{status:415});
+      let body;
+      try{
+        body=await lerJsonLimitado(request,80);
+        if(Object.keys(body).length!==1||!Number.isSafeInteger(body.id)||body.id<1)return new Response(null,{status:400});
+      }catch(e){return respostaEntrada(e);}
+      try{
+        if(!env.RADAR_RATE_LIMIT||!(await env.RADAR_RATE_LIMIT.limit({key:'catalogo-clique-publico'})).success)return new Response(null,{status:429});
+        return await fila(env).fetch(new Request('https://interno/catalogo-clique',{method:'POST',body:JSON.stringify(body)}));
+      }catch{return new Response(null,{status:503});}
+    }
     if (path === '/ofertas' || path === '/ofertas/') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       const u=new URL(request.url), filtros=filtrosCatalogo(u.searchParams);

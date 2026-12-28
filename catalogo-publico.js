@@ -39,7 +39,7 @@ function detalhesPublicos(x){
   }catch{return {};}
 }
 export function catalogo(sql,agora=Date.now()){
-  return sql.exec(`SELECT titulo,link,atualizado,validade,publicacao_json FROM ofertas
+  return sql.exec(`SELECT id,titulo,link,atualizado,validade,publicacao_json FROM ofertas
     WHERE estado='publicada' AND real_envio=1 AND atualizado<=?
     AND ((validade IS NOT NULL AND validade>?) OR (validade IS NULL AND atualizado>?))
     ORDER BY atualizado DESC,id DESC LIMIT ?`,agora,agora,agora-DIA,MAX).toArray()
@@ -47,7 +47,7 @@ export function catalogo(sql,agora=Date.now()){
       const destino=linkPermitido(x.link);
       if(!destino||typeof x.titulo!=='string'||!x.titulo.trim()||x.titulo.length>240)return [];
       const [grupo,categoriaNome]=categoria(x.titulo);
-      return [{titulo:x.titulo,...destino,publicado:x.atualizado,grupo,categoria:categoriaNome,...detalhesPublicos(x)}];
+      return [{id:x.id,titulo:x.titulo,...destino,publicado:x.atualizado,grupo,categoria:categoriaNome,...detalhesPublicos(x)}];
     });
 }
 export function filtrosCatalogo(params){
@@ -72,7 +72,7 @@ function card(item){
     <h3>${h(item.titulo)}</h3>${preco}
     ${item.detalhes?`<p class="rating">★ ${h(item.detalhes)}</p>`:''}
     <p class="time">Publicado em ${h(data.format(new Date(item.publicado)))} (Brasília)</p>
-    <a class="buy" href="${h(item.link)}" target="_blank" rel="sponsored noopener noreferrer">Ver preço e produto <span aria-hidden="true">↗</span></a></div>
+    <a class="buy" data-oferta-id="${h(item.id)}" href="${h(item.link)}" target="_blank" rel="sponsored noopener noreferrer">Ver preço e produto <span aria-hidden="true">↗</span></a></div>
   </article>`;
 }
 export function paginaCatalogo(itens,method='GET',status=200,opcoes={}){
@@ -96,11 +96,11 @@ export function paginaCatalogo(itens,method='GET',status=200,opcoes={}){
   <section class="filters" aria-label="Filtrar ofertas"><form class="search" method="get" action="/ofertas"><label for="q">Buscar produto</label><input id="q" name="q" type="search" placeholder="Buscar produto, loja ou categoria" value="${escapar(f.q)}" maxlength="80">${f.categoria?`<input type="hidden" name="categoria" value="${escapar(f.categoria)}">`:''}<button type="submit">Buscar</button></form><nav class="chips" aria-label="Categorias">${chips}</nav></section>
   <div class="section"><h2>Ofertas recentes</h2><p>${status===200?filtrados.length+' '+(filtrados.length===1?'produto':'produtos'):''}</p>${f.q||f.categoria?'<a href="/ofertas">Limpar filtros</a>':''}</div>
   ${cards?'<section class="grid" aria-label="Produtos">'+cards+'</section>':`<section class="empty"><h3>${status!==200?'Ofertas temporariamente indisponíveis':itens.length?'Nenhum produto encontrado':'Nenhuma oferta recente por enquanto'}</h3><p>${status!==200?'Tente novamente mais tarde.':itens.length?'Tente outro termo de busca ou categoria.':'Novos produtos aparecerão aqui após a publicação no canal.'}</p>${status===200&&!itens.length?'<a class="join" href="/r/catalogo-telegram">Acompanhar próximas ofertas</a>':''}</section>`}
-  <footer class="footer"><p><strong>Publicidade:</strong> alguns links são de afiliados; podemos receber comissão por compras elegíveis. Preços, descontos, avaliações e disponibilidade refletem a informação registrada na publicação, não uma consulta em tempo real.</p><p>Consulte os detalhes na loja antes de comprar. <a href="/privacidade.html">Privacidade</a></p></footer></main></body></html>`;
+  <footer class="footer"><p><strong>Publicidade:</strong> alguns links são de afiliados; podemos receber comissão por compras elegíveis. Preços, descontos, avaliações e disponibilidade refletem a informação registrada na publicação, não uma consulta em tempo real.</p><p>Consulte os detalhes na loja antes de comprar. <a href="/privacidade.html">Privacidade</a></p></footer></main>${status===200&&cards?'<script src="/catalogo-cliques.js" defer></script>':''}</body></html>`;
   return new Response(method==='HEAD'?null:body,{status,headers:{
     'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
     'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'X-Robots-Tag':indexavel?'index, follow':'noindex, follow',
-    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src https://http2.mlstatic.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src https://http2.mlstatic.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
   }});
 }
