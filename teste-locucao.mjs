@@ -10,7 +10,7 @@ function ambiente(extra={}){
  let tempo=0;
  const g={save(){},restore(){},scale(){},fillRect(){},fillText(s){frames.push(s)},measureText(s){return {width:s.length*25}}};
  const document={getElementById:id=>(elems[id]??={value:'',checked:false,replaceChildren(){},append(){}}),createElement:tag=>{
-  if(tag==='canvas')return {width:0,height:0,getContext:()=>g,captureStream(){const tracks=[{kind:'video',stop(){calls.push('video-stop')}}];return {addTrack:t=>tracks.push(t),getTracks:()=>tracks,getAudioTracks:()=>tracks.filter(t=>t.kind==='audio')}}};
+  if(tag==='canvas')return {width:0,height:0,getContext:()=>g,toDataURL:()=> 'data:image/png;base64,ZmFrZQ==',captureStream(){const tracks=[{kind:'video',stop(){calls.push('video-stop')}}];return {addTrack:t=>tracks.push(t),getTracks:()=>tracks,getAudioTracks:()=>tracks.filter(t=>t.kind==='audio')}}};
   if(tag==='a')return {click(){downloads.push(this.download)}};
   return {};
  }};
@@ -73,4 +73,15 @@ test('mixagem simulada: vídeo narrado tem uma faixa de áudio, inicia após gra
  await ctx.baixarVideoProduto(produto,false);assert.deepEqual(streamTracks[1],['video']);assert.equal(downloads[1],'radar-produto-1.webm');
  ctx.limparAudioLocucao();await assert.rejects(()=>ctx.baixarVideoProduto(produto,true),/Carregue um áudio/);
  assert.equal(downloads.length,2);
+});
+
+test('kit offline: três quadros, roteiro e validade sem credenciais',()=>{
+ const {ctx,frames}=ambiente();
+ const kit=ctx.criarKitOffline(produto);
+ assert.equal(kit.schema,1);assert.equal(kit.id,produto.id);assert.equal(kit.validade,produto.validade);
+ assert.equal(kit.previa,false);assert.equal(kit.quadros.length,3);assert.match(kit.roteiro,/Publicidade/);
+ assert.deepEqual(Object.keys(kit).sort(),['id','legenda','previa','quadros','roteiro','schema','titulo','validade']);
+ assert(frames.includes('Confira esta oferta'));assert(frames.includes('Consulte preço e disponibilidade'));assert(frames.includes('Acesse o link da legenda'));
+ ctx.location.origin='https://preview.invalid';assert.equal(ctx.criarKitOffline(produto).previa,true);
+ assert.throws(()=>ctx.criarKitOffline({...produto,validade:0}),/vencida/);
 });

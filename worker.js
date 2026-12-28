@@ -20,7 +20,7 @@ import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
 import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
 import {CliquesProduto,scriptCliques} from "./cliques-produto.js";
-const VERSION = "1.5.12-preview";
+const VERSION = "1.5.13-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";

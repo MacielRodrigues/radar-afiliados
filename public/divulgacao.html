@@ -10,7 +10,7 @@
 <section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
 <section><h2>Desempenho dos últimos 7 dias</h2><div class="stat" id="semanaAcessos">—</div><p id="semanaComparacao" class="muted"></p><div id="canaisRecentes"></div><p id="conviteCatalogo" class="muted"></p><p id="indicacoes" class="muted"></p><details><summary>Acessos por dia e origem</summary><div id="diasRecentes"></div><div id="origensRecentes"></div></details><p class="muted">Contagem de acessos, não de pessoas únicas, inscrições ou vendas. Hoje e o primeiro dia de medição podem estar incompletos. Os dias anteriores ao início da medição não são estimados.</p></section>
 <section><h2>Cliques nos produtos · últimos 7 dias</h2><div class="stat" id="totalProdutos">—</div><div id="produtosRecentes"></div><p class="muted">Cliques no botão do catálogo, não vendas nem visitantes únicos. O navegador pode bloquear a medição e os limites podem reduzir a contagem. Não há atribuição individual de produto a canal.</p></section>
-<section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><details id="locucaoProduto"><summary>Locução em português</summary><p class="muted">O roteiro é automático. Ouça com uma voz brasileira instalada no aparelho. A prévia falada não é gravada no vídeo.</p><textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary">Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary">Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary">Copiar narração genérica</button></div><label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto">Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary">Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details><p class="muted">Vídeo vertical de 12 segundos. Escolha a opção silenciosa ou use um áudio local para exportar com narração. Arquivos não saem do aparelho; nada é publicado.</p></section>
+<section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><details id="locucaoProduto"><summary>Locução em português</summary><p class="muted">O roteiro é automático. Ouça com uma voz brasileira instalada no aparelho. A prévia falada não é gravada no vídeo.</p><textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary">Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary">Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary">Copiar narração genérica</button></div><label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto">Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary">Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details><p class="muted">Vídeo vertical de 12 segundos. Escolha o modo silencioso, use um áudio local ou baixe o kit para gerar voz em um computador com Piper/FFmpeg. Arquivos não saem do aparelho; nada é publicado.</p></section>
 <h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
 <script>
 let sessaoMfa='';
@@ -86,7 +86,8 @@ function atualizarMaterial(){
   ['Copiar link',()=>{legendaProduto(p);copiar(linkMaterial(p))}],
   ['Baixar arte 1:1',()=>baixarArteProduto(p,false)],
   ['Baixar arte 9:16',()=>baixarArteProduto(p,true)],
-  ['Gerar vídeo silencioso 12 s',()=>baixarVideoProduto(p)]
+  ['Gerar vídeo silencioso 12 s',()=>baixarVideoProduto(p)],
+  ['Baixar kit para voz offline',()=>baixarKitOffline(p)]
  ]){
   const btn=elemento('button',nome,'secondary');
   btn.disabled=gerandoVideo;
@@ -156,6 +157,24 @@ function baixarArteProduto(p,vertical){
  canvas.width=1080;canvas.height=vertical?1920:1080;
  desenharProduto(canvas,p,fotoMaterial);
  downloadMaterial(canvas.toDataURL('image/png'),'radar-produto-'+p.id+(vertical?'-vertical':'-quadrado')+'.png');
+}
+function criarKitOffline(p){
+ legendaProduto(p);
+ const quadros=[];
+ for(let etapa=0;etapa<3;etapa++){
+  const c=document.createElement('canvas');c.width=720;c.height=1280;
+  desenharProduto(c,p,fotoMaterial,etapa);
+  quadros.push(c.toDataURL('image/png').split(',')[1]);
+ }
+ return {schema:1,id:p.id,validade:p.validade,previa:emTeste(),titulo:p.titulo,roteiro:roteiroProduto(p),legenda:legendaProduto(p),quadros};
+}
+function baixarKitOffline(p){
+ const kit=criarKitOffline(p);
+ const json=JSON.stringify(kit);
+ if(new Blob([json]).size>12*1024*1024)throw Error('Kit muito grande. Use uma foto menor.');
+ const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+ downloadMaterial(url,'radar-kit-'+p.id+(kit.previa?'-previa':'')+'.json');
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function baixarVideoProduto(p,comAudio=false){
  if(gerandoVideo)return;
