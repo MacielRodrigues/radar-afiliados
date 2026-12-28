@@ -17,7 +17,8 @@ import {Operacao, registrarCiclo} from "./operacao.js";
 import {paginaDivulgacao} from "./pagina-divulgacao.js";
 import {Rascunhos,envioFoto} from "./rascunhos.js";
 import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
-const VERSION = "1.5.0-preview";
+import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
+const VERSION = "1.5.1-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -120,6 +121,7 @@ export class Fila {
     this.monitor = new MonitorInscritos(this.sql,env,CHAT_ID);
     this.operacao = new Operacao(this.sql);
     this.testeOpenRouter = new TesteOpenRouter(this.sql,env);
+    this.testeCloudflare = new TesteCloudflareAI(this.sql,env);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ofertas(
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
@@ -240,6 +242,11 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/ia/cloudflare/teste') {
+      if(request.method==='GET')return this.testeCloudflare.status();
+      if(request.method==='POST')return this.testeCloudflare.executar();
+      return new Response(null,{status:405});
+    }
     if (caminho === '/ia/openrouter/teste') {
       if(request.method==='GET')return this.testeOpenRouter.status();
       if(request.method==='POST')return this.testeOpenRouter.executar();
@@ -380,7 +387,7 @@ async function rotear(request,env) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return paginaDivulgacao(request.method);
     }
-    const protegidas = new Set(['/api/rascunhos','/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar','/api/ia/openrouter/teste']);
+    const protegidas = new Set(['/api/rascunhos','/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar','/api/ia/openrouter/teste','/api/ia/cloudflare/teste']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
       const negado=await protegerAdmin(request,env,chaveAdmin(env));
@@ -397,16 +404,16 @@ async function rotear(request,env) {
       const mfa=await conferirSessao(request,env,chaveAdmin(env));
       if(mfa)return mfa;
     }
-    if(path==='/api/ia/openrouter/teste'){
+    if(path==='/api/ia/openrouter/teste'||path==='/api/ia/cloudflare/teste'){
       if(!['GET','POST'].includes(request.method))return new Response(null,{status:405});
-      if(!origemPermitida(env,url.origin))return new Response('Diagnóstico desativado neste ambiente.',{status:403});
+      if(!(path==='/api/ia/cloudflare/teste'?origemCloudflare(env,url.origin):origemPermitida(env,url.origin)))return new Response('Diagnóstico desativado neste ambiente.',{status:403});
       if(request.method==='POST'){
         try{
           const body=await lerJsonLimitado(request,128);
           if(body.confirmar!==true||Object.keys(body).length!==1)return new Response('Confirmação explícita necessária.',{status:400});
         }catch(e){return respostaEntrada(e);}
       }
-      try{return await fila(env).fetch(new Request('https://interno/ia/openrouter/teste',{method:request.method}));}
+      try{return await fila(env).fetch(new Request('https://interno'+path.slice(4),{method:request.method}));}
       catch{return new Response('Diagnóstico indisponível.',{status:503});}
     }
     if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env));

@@ -40,6 +40,11 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <button type="button" id="iaStatus">Consultar situação da IA</button>
 <button type="button" id="iaTeste" disabled style="margin-top:8px">Executar teste gratuito</button>
 <p id="iaResultado" role="status"></p></details>
+<details class="card" style="border:1px solid #475569;padding:14px"><summary>IA — diagnóstico Cloudflare (prévia)</summary>
+<p>Um teste manual por 24 horas, restrito ao plano Free confirmado. Sem publicação.</p>
+<button type="button" id="cfStatus">Consultar Cloudflare AI</button>
+<button type="button" id="cfTeste" disabled style="margin-top:8px">Testar Cloudflare AI</button>
+<p id="cfResultado" role="status"></p></details>
 <section id="operacao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Funcionamento automático</h3><p id="operacaoEstado" role="status"></p><p id="operacaoHorarios"></p><p id="operacaoResultados"></p><small>O ciclo verifica a fila a cada 15 minutos. Um ciclo concluído não garante postagem ou venda. Atualize o histórico para consultar novamente.</small></section>
 <section id="reposicao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Reposição de ofertas</h3><p id="estoqueStatus" role="status"></p><p id="estoqueDetalhe"></p><button type="button" id="prepararLote">Preparar novo lote</button><small>Meta sugerida: 6 ofertas nas próximas 24 horas. Use somente links oficiais já gerados e revisados.</small>
 <details id="preparacaoInteligente" style="margin-top:14px"><summary>Selecionar e preparar ofertas</summary>
@@ -371,6 +376,25 @@ async function verificarIA(teste=false){
 el('iaStatus').onclick=()=>verificarIA();
 el('iaTeste').onclick=()=>verificarIA(true);
 el('chave').addEventListener('input',()=>{el('iaTeste').disabled=true;el('iaResultado').textContent='';});
+
+let cfOcupado=false;
+async function verificarCF(teste=false){
+ if(cfOcupado)return;
+ if(teste&&!confirm('Executar uma única chamada Cloudflare Workers AI no plano Free? Nenhuma oferta será publicada.'))return;
+ cfOcupado=true;el('cfStatus').disabled=true;el('cfTeste').disabled=true;el('cfResultado').textContent='Consultando…';
+ try{
+  const r=await chamarAdmin('/api/ia/cloudflare/teste',{method:teste?'POST':'GET',headers:{'Content-Type':'application/json'},body:teste?JSON.stringify({confirmar:true}):undefined});
+  if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error(r.status===403?'Diagnóstico não habilitado nesta prévia.':r.status===401?'Confira a chave e a sessão do painel.':'Diagnóstico indisponível.');
+  const d=await r.json();
+  const rotulos={pronto_para_teste:'Pronto para testar',aprovado:'Diagnóstico Cloudflare aprovado',binding_pendente:'Vínculo Workers AI pendente',plano_nao_confirmado:'Confirme novamente o plano Free',desativado:'Desativado',intervalo_minimo:'Aguarde 24 horas',limite_provedor:'Limite do provedor',acesso_negado:'Acesso negado',resposta_invalida:'Resposta inválida',falha_ou_timeout:'Falha ou tempo esgotado',iniciado:'Tentativa registrada'};
+  el('cfResultado').textContent=(rotulos[d.estado]||'Diagnóstico não confirmado')+(d.plano?' · '+d.plano:'')+(d.proximaPermitida?' · Próxima tentativa: '+new Date(d.proximaPermitida).toLocaleString('pt-BR'):'');
+  if(!teste&&r.ok&&(d.estado==='pronto_para_teste'||(d.proximaPermitida&&Date.parse(d.proximaPermitida)<=Date.now())))el('cfTeste').disabled=false;
+ }catch(e){el('cfResultado').textContent=e.message;}
+ finally{cfOcupado=false;el('cfStatus').disabled=false;}
+}
+el('cfStatus').onclick=()=>verificarCF();
+el('cfTeste').onclick=()=>verificarCF(true);
+el('chave').addEventListener('input',()=>{el('cfTeste').disabled=true;el('cfResultado').textContent='';});
 
 async function copiar(){
 try{

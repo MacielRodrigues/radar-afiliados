@@ -39,6 +39,7 @@
     }
   ],
   "previews": {
+    "ai": { "binding": "RADAR_AI" },
     "vars": {
       "PUBLICAR": "false",
       "SHOPEE_ENABLED": "false",
@@ -46,7 +47,12 @@
       "SHOPEE_LINKS_ENABLED": "false",
       "SHOPEE_FLUXO_ENABLED": "false",
       "DIVULGACAO_PUBLICAR": "false",
-      "MONITOR_INSCRITOS": "false"
+      "MONITOR_INSCRITOS": "false",
+      "RADAR_IA_OPENROUTER_TESTE": "true",
+      "RADAR_IA_PREVIEW_ORIGIN": "https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev",
+      "RADAR_IA_CLOUDFLARE_TESTE": "true",
+      "RADAR_IA_CF_PLANO_FREE": "true",
+      "RADAR_IA_CF_FREE_ATE": "2026-12-29T00:00:00Z"
     },
     "durable_objects": {
       "bindings": [
@@ -86,3 +92,4 @@
     }
   ]
 }
+
