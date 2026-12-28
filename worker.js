@@ -6,7 +6,7 @@ import {FluxoShopee} from "./fluxo-shopee.js";
 import {Divulgacao} from "./divulgacao.js";
 import {MonitorInscritos} from "./monitor.js";
 import {formatarOferta} from "./formato-oferta.js";
-import {catalogo, paginaCatalogo} from "./catalogo-publico.js";
+import {catalogo, paginaCatalogo, filtrosCatalogo, CATALOGO_CANONICO} from "./catalogo-publico.js";
 import {reposicao} from "./reposicao.js";
 import {rotaTikTok} from "./tiktok.js";
 import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
@@ -16,7 +16,7 @@ import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
 import {Operacao, registrarCiclo} from "./operacao.js";
 import {paginaDivulgacao} from "./pagina-divulgacao.js";
 import {Rascunhos,envioFoto} from "./rascunhos.js";
-const VERSION = "1.4.10";
+const VERSION = "1.4.11";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -255,7 +255,8 @@ export class Fila {
     }
     if (caminho === '/catalogo-publico') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
-      return paginaCatalogo(catalogo(this.sql),request.method);
+      const u=new URL(request.url);
+      return paginaCatalogo(catalogo(this.sql),request.method,200,{filtros:filtrosCatalogo(u.searchParams),indexavel:u.searchParams.get("indexavel")==="1"});
     }
     if (caminho === '/divulgacao-painel' && request.method==='GET')
       return Response.json({...this.divulgacao.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
@@ -384,8 +385,13 @@ async function rotear(request,env) {
     if (path.startsWith('/api/tiktok/')) return rotaTikTok(request,env,chaveAdmin(env));
     if (path === '/ofertas' || path === '/ofertas/') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
-      try {return await fila(env).fetch(new Request('https://interno/catalogo-publico',{method:request.method}));}
-      catch {return paginaCatalogo([],request.method,503);}
+      const u=new URL(request.url), filtros=filtrosCatalogo(u.searchParams);
+      const interno=new URL('https://interno/catalogo-publico');
+      if(filtros.q)interno.searchParams.set('q',filtros.q);
+      if(filtros.categoria)interno.searchParams.set('categoria',filtros.categoria);
+      if(u.origin===new URL(CATALOGO_CANONICO).origin)interno.searchParams.set('indexavel','1');
+      try {return await fila(env).fetch(new Request(interno,{method:request.method}));}
+      catch {return paginaCatalogo([],request.method,503,{filtros});}
     }
     if (path.startsWith('/r/')) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
