@@ -33,6 +33,8 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <p>Uma oferta a cada 15 minutos. Simulações não são enviadas. Para publicar depois, reagende explicitamente no modo real.</p>
 <label>Chave do painel<input id="chave" type="password" autocomplete="off"></label>
 <label>Código do autenticador (se ativado)<input id="codigoMfa" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+<button type="button" id="validarAcesso">Verificar acesso ao painel (sem IA)</button>
+<p id="acessoResultado" role="status" style="white-space:pre-wrap"></p>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
 <details class="card" style="border:1px solid #475569;padding:14px"><summary>IA — diagnóstico OpenRouter (prévia)</summary>
@@ -160,6 +162,35 @@ async function chamarAdmin(url,opcoes={}){
 }
 
 const el = id => document.getElementById(id);
+function erroAcesso(r){
+ if(r.status===401)return r.headers.get('X-Radar-MFA')==='required'
+  ?'401 — sessão do autenticador necessária ou vencida. Informe um código atual.'
+  :'401 — chave administrativa não reconhecida pelo servidor. Não é erro do Groq.';
+ if(r.status===403)return '403 — esta operação está desativada neste ambiente.';
+ if(r.status===429)return '429 — limite de segurança do painel. Aguarde antes de tentar novamente.';
+ if(r.status===503)return '503 — serviço ou proteção do painel indisponível. Não repita o teste.';
+ if(!r.ok)return 'HTTP '+r.status+' — resposta inesperada do painel.';
+ return 'Resposta inesperada do painel. Nenhum teste real iniciado.';
+}
+async function verificarAcesso(){
+ const botao=el('validarAcesso'),resultado=el('acessoResultado'),chave=el('chave').value;
+ if(botao.disabled)return;
+ if(!chave){resultado.textContent='Preencha a chave administrativa do painel.';return;}
+ if(chave!==chave.trim()){resultado.textContent='A chave contém espaço no início ou no final. Confira sem enviar.';return;}
+ if(chave.startsWith('gsk_')){resultado.textContent='Esta parece ser uma chave do Groq. Use a chave administrativa.';return;}
+ botao.disabled=true;resultado.textContent='Verificando somente o acesso…';
+ try{
+  const r=await chamarAdmin('/api/status',{method:'GET'});
+  if(!r.ok||!r.headers.get('Content-Type')?.includes('application/json')){resultado.textContent=erroAcesso(r);return;}
+  const d=await r.json();
+  if(d.painelConfigurado!==true){resultado.textContent='Servidor respondeu sem autenticação administrativa confirmada. Não execute testes reais.';return;}
+  resultado.textContent='Acesso administrativo aprovado · versão '+d.versao+' · modo '+d.modo+'. Nenhuma IA utilizada.';
+ }catch{resultado.textContent='Não foi possível concluir a autenticação ou abrir a sessão. Confira a conexão e o código do autenticador, se usado.';}
+ finally{botao.disabled=false;}
+}
+el('validarAcesso').onclick=verificarAcesso;
+el('chave').addEventListener('input',()=>{el('acessoResultado').textContent='';});
+
 let modoAtual = null;
 let ocupado = false;
 async function consultar(evento, acao=null){
@@ -415,7 +446,7 @@ async function verificarCampanha(modo){
  el('campResultado').textContent='Consultando…';
  try{
   const r=await chamarAdmin('/api/ia/campanha/teste',{method:modo?'POST':'GET',headers:{'Content-Type':'application/json'},body:modo?JSON.stringify({modo,confirmar:true}):undefined});
-  if(!r.ok||!r.headers.get('Content-Type')?.includes('application/json'))throw Error('Teste indisponível. Confira a chave e a prévia.');
+  if(!r.ok||!r.headers.get('Content-Type')?.includes('application/json'))throw Error(erroAcesso(r));
   const d=await r.json();
   const rotulos={indisponibilidade_temporaria:'Serviço temporariamente indisponível',tempo_esgotado:'Tempo de resposta esgotado',configuracao_invalida:'Configuração ou solicitação inválida',modelo_indisponivel:'Modelo indisponível ou não encontrado',conta_bloqueada:'Conta bloqueada pelo provedor',bloqueio_financeiro:'Bloqueio financeiro — interrompido',falha_provedor:'Falha do provedor',disponivel:'Disponível',desativado:'Desativado',credencial_pendente:'Credencial pendente',plano_nao_confirmado:'Plano Free não confirmado',intervalo_minimo:'Aguardando próxima tentativa',configuracao_ou_plano_pendente:'Configuração ou plano pendente',limite_provedor:'Limite do provedor',aprovado:'Aprovado',resposta_invalida:'Resposta inválida',custo_nao_confirmado:'Custo não confirmado',acesso_negado:'Acesso negado',modelo_nao_confirmado:'Modelo não confirmado'};
   if(!modo){
