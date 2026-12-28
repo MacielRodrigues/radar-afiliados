@@ -16,7 +16,7 @@ import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
 import {Operacao, registrarCiclo} from "./operacao.js";
 import {paginaDivulgacao} from "./pagina-divulgacao.js";
 import {Rascunhos,envioFoto} from "./rascunhos.js";
-const VERSION = "1.4.11";
+const VERSION = "1.4.12";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -356,7 +356,15 @@ async function limitarOperacao(env,operacao){
 }
 
 async function rotear(request,env) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if(path==='/robots.txt'||path==='/sitemap.xml'){
+      if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+      const oficial=url.origin===new URL(CATALOGO_CANONICO).origin;
+      if(path==='/sitemap.xml'&&!oficial)return new Response(null,{status:404,headers:{'X-Robots-Tag':'noindex'}});
+      const body=path==='/robots.txt'?(oficial?'User-agent: *\nDisallow: /api/\nDisallow: /r/\nSitemap: '+url.origin+'/sitemap.xml\n':'User-agent: *\nDisallow: /\n'):'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+CATALOGO_CANONICO+'</loc></url></urlset>\n';
+      return new Response(request.method==='HEAD'?null:body,{headers:{'Content-Type':path==='/robots.txt'?'text/plain; charset=utf-8':'application/xml; charset=utf-8','Cache-Control':'public, max-age=300','X-Robots-Tag':'noindex'}});
+    }
     if(['/privacidade','/privacidade.html','/configurar-mfa'].includes(path)){
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return path==='/configurar-mfa'?paginaConfiguracaoMfa(request.method):paginaPrivacidade(request.method);
@@ -475,7 +483,14 @@ async function rotear(request,env) {
 export default {
   async fetch(request,env){
     const path=new URL(request.url).pathname;
-    try{return reforcarResposta(await rotear(request,env),path);}
+    try{
+      const resposta=reforcarResposta(await rotear(request,env),path);
+      // Apenas o catálogo público pode ser indexado; robots.txt não é controle de acesso.
+      if(!['/ofertas','/ofertas/'].includes(path)){
+        resposta.headers.set('X-Robots-Tag','noindex, follow');
+      }
+      return resposta;
+    }
     catch{return reforcarResposta(new Response('Serviço temporariamente indisponível.',{status:503}),path);}
   },
   async scheduled(event, env, ctx) {
