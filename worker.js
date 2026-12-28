@@ -20,7 +20,8 @@ import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
 import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
 import {CliquesProduto,scriptCliques} from "./cliques-produto.js";
-const VERSION = "1.5.14-preview";
+import {Financeiro} from "./financeiro.js";
+const VERSION = "1.5.15-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -138,6 +139,7 @@ export class Fila {
     this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS ofertas_produto_id ON ofertas(produto_id) WHERE produto_id IS NOT NULL");
     this.rascunhos = new Rascunhos(ctx.storage);
     this.cliquesProduto = new CliquesProduto(this.sql);
+    this.financeiro = new Financeiro(ctx.storage);
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS diagnosticos(id TEXT PRIMARY KEY, estado TEXT, atualizado INTEGER)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS limites_operacao(operacao TEXT PRIMARY KEY, atualizado INTEGER NOT NULL)");
@@ -264,6 +266,7 @@ export class Fila {
       if(request.method==='POST')return this.testeOpenRouter.executar();
       return new Response(null,{status:405});
     }
+    if (caminho === '/financeiro-interno') return this.financeiro.responder(request);
     if (caminho === '/api/rascunhos') return this.rascunhos.responder(request,ativo(this.env));
     if (caminho === '/reposicao/preparar') {
       if(request.method!=='POST')return new Response(null,{status:405});
@@ -404,7 +407,7 @@ async function rotear(request,env) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return paginaDivulgacao(request.method);
     }
-    const protegidas = new Set(['/api/rascunhos','/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar','/api/ia/openrouter/teste','/api/ia/cloudflare/teste','/api/ia/campanha/teste']);
+    const protegidas = new Set(['/api/rascunhos','/api/ofertas','/api/divulgacao','/api/financeiro','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar','/api/ia/openrouter/teste','/api/ia/cloudflare/teste','/api/ia/campanha/teste']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
       const negado=await protegerAdmin(request,env,chaveAdmin(env));
@@ -493,6 +496,15 @@ async function rotear(request,env) {
       if(request.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});
       try{return await fila(env).fetch(new Request('https://interno/reposicao/preparar',{method:'POST',body:request.body,duplex:'half'}));}
       catch{return new Response('Fila indisponível.',{status:503});}
+    }
+    if(path==='/api/financeiro'){
+      if(!['GET','POST'].includes(request.method))return new Response(null,{status:405});
+      const interno=new URL('https://interno/financeiro-interno');
+      // Escopo derivado do ambiente, nunca do corpo ou parâmetro fornecido pelo cliente.
+      interno.searchParams.set('escopo',url.origin===new URL(CATALOGO_CANONICO).origin?'real':'teste');
+      for(const campo of ['mes','pagina','registro'])if(url.searchParams.has(campo))interno.searchParams.set(campo,url.searchParams.get(campo));
+      try{return await fila(env).fetch(new Request(interno,{method:request.method,body:request.method==='POST'?request.body:undefined,duplex:'half'}));}
+      catch{return new Response('Painel financeiro indisponível.',{status:503});}
     }
     if (path === '/api/divulgacao') {
       if(request.method!=='GET')return new Response(null,{status:405});

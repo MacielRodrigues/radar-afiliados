@@ -2,6 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Radar Divulgação</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f3f6f3;color:#18382a}header{background:#133b2c;color:#fff;padding:24px 20px}header a{color:#b7e8c6;font-size:14px}h1{margin:14px 0 0;font-size:27px}h2{font-size:18px;margin:0 0 14px}main{max-width:960px;margin:auto;padding:20px}section,article{background:#fff;border:1px solid #dfe8df;border-radius:16px;padding:18px;margin-bottom:14px}label{font-size:14px;font-weight:600}input{display:block;padding:12px;width:100%;margin:8px 0;border:1px solid #b8c9be;border-radius:10px;font-size:16px}button{border:0;border-radius:10px;background:#187446;color:white;padding:12px 15px;font-weight:600;font-size:14px;cursor:pointer}button.secondary{background:#edf4ee;color:#19482e}button:disabled{opacity:.5}.buttons{display:flex;gap:8px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px} .stats section{margin:0}.stat{font-size:30px;font-weight:750}.muted{font-size:13px;color:#52695b}article h3{margin:0;font-size:17px}article .badge{font-size:12px;font-weight:650;color:#17673f;background:#e4f4e7;padding:5px 9px;border-radius:20px;display:inline-block;margin-top:8px}article p{white-space:pre-line;line-height:1.5}#aviso{min-height:22px;font-size:14px}#lista{margin-top:18px} @media(max-width:450px){main{padding:14px}.stats{gap:8px}.stats section{padding:12px}}
+#financeiro select{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid #b8c9be;border-radius:10px;font:inherit;background:#fff;color:#18382a}.fin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fin-card{background:#f3f7f3;border-radius:10px;padding:12px;min-width:0}.fin-card strong{display:block;font-size:clamp(16px,4vw,22px);overflow-wrap:anywhere}.fin-card small{color:#52695b}.fin-registro{overflow-wrap:anywhere}.fin-registro button{margin:5px 5px 0 0}.fin-status{min-height:20px}.fin-colunas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:480px){.fin-colunas{grid-template-columns:1fr}}
 </style></head>
 <body><header><a href="/">← Radar Afiliados</a><a href="/privacidade.html" style="margin-left:12px">Privacidade</a><h1>Radar Divulgação</h1><p>Campanhas e acompanhamento do canal</p></header>
 <main><section><label for="chave">Chave do painel</label><input id="chave" type="password" autocomplete="off"><label for="codigoMfa">Código do autenticador (se ativado)</label><input id="codigoMfa" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button id="atualizar">Consultar campanhas</button><p id="aviso" role="status"></p></section>
@@ -10,6 +11,13 @@
 <section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
 <section><h2>Desempenho dos últimos 7 dias</h2><div class="stat" id="semanaAcessos">—</div><p id="semanaComparacao" class="muted"></p><div id="canaisRecentes"></div><p id="conviteCatalogo" class="muted"></p><p id="indicacoes" class="muted"></p><details><summary>Acessos por dia e origem</summary><div id="diasRecentes"></div><div id="origensRecentes"></div></details><p class="muted">Contagem de acessos, não de pessoas únicas, inscrições ou vendas. Hoje e o primeiro dia de medição podem estar incompletos. Os dias anteriores ao início da medição não são estimados.</p></section>
 <section><h2>Cliques nos produtos · últimos 7 dias</h2><div class="stat" id="totalProdutos">—</div><div id="produtosRecentes"></div><p class="muted">Cliques no botão do catálogo, não vendas nem visitantes únicos. O navegador pode bloquear a medição e os limites podem reduzir a contagem. Não há atribuição individual de produto a canal.</p></section>
+<section id="financeiro"><h2>Financeiro · comissões</h2><p class="muted">Registros manuais do relatório de afiliados. Não são estimativas, cliques nem valores verificados pelo Radar. Não informe nomes de compradores, CPF ou dados bancários.</p><label for="finMes">Mês da venda (em branco = todos)</label><input id="finMes" type="month"><button id="finConsultar" type="button">Consultar financeiro</button><p id="finStatus" role="status" class="muted fin-status"></p>
+<div id="finDados" hidden><p id="finAmbiente" class="muted"></p><div class="fin-grid" id="finTotais"></div><p id="finVendas" class="muted"></p><details><summary>Por plataforma</summary><div id="finPlataformas"></div></details>
+<h3 id="finTituloForm">Registrar comissão</h3><form id="finForm"><div class="fin-colunas"><div><label for="finPlataforma">Plataforma</label><select id="finPlataforma"><option value="mercadolivre">Mercado Livre</option><option value="shopee">Shopee</option><option value="tiktokshop">TikTok Shop</option><option value="outro">Outra</option></select></div><div><label for="finReferencia">Referência da linha no relatório</label><input id="finReferencia" maxlength="100" required placeholder="ID não pessoal da comissão"></div></div>
+<label for="finProduto">Produto (opcional)</label><input id="finProduto" maxlength="160"><div class="fin-colunas"><div><label for="finDataVenda">Data da venda</label><input id="finDataVenda" type="date" required></div><div><label for="finEstado">Situação no relatório</label><select id="finEstado"><option value="pendente">Pendente</option><option value="aprovada">Aprovada</option><option value="paga">Paga</option><option value="recusada">Recusada</option><option value="estornada">Estornada</option><option value="anulada">Anulada (correção interna)</option></select></div></div>
+<div class="fin-colunas"><div><label for="finComissao">Comissão informada (R$)</label><input id="finComissao" inputmode="decimal" required placeholder="0,00"></div><div><label for="finVenda">Valor do item vendido (R$, opcional)</label><input id="finVenda" inputmode="decimal" placeholder="0,00"></div></div><label for="finPagamento">Data de pagamento (opcional, paga/estornada)</label><input id="finPagamento" type="date"><div id="finMotivoBox" hidden><label for="finMotivo">Motivo da correção (sem dados pessoais)</label><input id="finMotivo" maxlength="120"></div>
+<div class="buttons"><button id="finSalvar" type="submit">Salvar registro</button><button id="finCancelar" type="button" class="secondary">Limpar formulário</button></div></form>
+<h3>Registros por data da venda</h3><div id="finLista"></div><div class="buttons"><button id="finAnterior" type="button" class="secondary">Anterior</button><span id="finPagina" class="muted"></span><button id="finProxima" type="button" class="secondary">Próxima</button></div><div id="finHistorico"></div></div></section>
 <section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><details id="locucaoProduto"><summary>Locução em português</summary><p class="muted">O roteiro é automático. Ouça com uma voz brasileira instalada no aparelho. A prévia falada não é gravada no vídeo.</p><textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary">Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary">Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary">Copiar narração genérica</button></div><label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto">Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary">Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details><p class="muted">Vídeo vertical de 12 segundos. Escolha o modo silencioso, use um áudio local ou baixe o kit para gerar voz em um computador com Piper/FFmpeg. Arquivos não saem do aparelho; nada é publicado.</p></section>
 <h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
 <script>
@@ -341,6 +349,103 @@ el('audioLocucao').onchange=async()=>{
 };
 el('videoLocucao').onclick=acaoLocucao(async()=>{await baixarVideoProduto(produtoAtual(),true);el('estadoLocucao').textContent='Exportação narrada concluída. Ouça o arquivo para validar.'});
 
+const estadosFin={pendente:'Pendentes',aprovada:'Aprovadas (não pagas)',paga:'Pagas',recusada:'Recusadas',estornada:'Estornadas',anulada:'Anuladas'};
+const plataformasFin={mercadolivre:'Mercado Livre',shopee:'Shopee',tiktokshop:'TikTok Shop',outro:'Outra'};
+const moedaFin=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const dataFin=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+let finEdicao=null,finPaginaAtual=1,finPaginas=1,finOcupado=false,finGeracao=0,finConsultaIniciada=false;
+el('finMes').value=dataFin().slice(0,7);
+function centavosFin(raw,opcional=false){
+ const s=raw.trim();if(!s&&opcional)return null;
+ if(!/^\d{1,7}(?:[.,]\d{1,2})?$/.test(s))throw Error('Informe valores como 12,50, sem separador de milhar.');
+ const [int,dec='']=s.replace(',','.').split('.');
+ const n=Number(int)*100+Number(dec.padEnd(2,'0'));
+ if(n>100000000)throw Error('Valor acima do limite por registro.');return n;
+}
+function preencherFin(r=null){
+ finEdicao=r?{id:r.id,revisao:r.revisao}:null;
+ const campos={finPlataforma:r?.plataforma??'mercadolivre',finReferencia:r?.referencia??'',finProduto:r?.produto??'',finDataVenda:r?.dataVenda??dataFin(),finEstado:r?.estado??'pendente',
+  finComissao:r?(r.comissaoCentavos/100).toFixed(2).replace('.',','):'',finVenda:r?.vendaCentavos!=null?(r.vendaCentavos/100).toFixed(2).replace('.',','):'',finPagamento:r?.dataPagamento??'',finMotivo:''};
+ for(const [k,v] of Object.entries(campos))el(k).value=v;
+ el('finPlataforma').disabled=!!r;el('finReferencia').disabled=!!r;
+ el('finMotivoBox').hidden=!r;el('finMotivo').required=!!r;
+ el('finTituloForm').textContent=r?'Atualizar registro':'Registrar comissão';
+ el('finSalvar').textContent=r?'Confirmar correção':'Salvar registro';
+}
+function limparFinanceiro(){
+ finGeracao++;finEdicao=null;finPaginaAtual=1;finPaginas=1;finConsultaIniciada=false;
+ el('finDados').hidden=true;el('finStatus').textContent='';el('finMes').value=dataFin().slice(0,7);
+ for(const id of ['finTotais','finPlataformas','finLista','finHistorico'])el(id).replaceChildren();
+ preencherFin();
+}
+function controlesFin(){
+ el('finConsultar').disabled=finOcupado;el('finSalvar').disabled=finOcupado;
+ el('finAnterior').disabled=finOcupado||finPaginaAtual<=1;el('finProxima').disabled=finOcupado||finPaginaAtual>=finPaginas;
+}
+function renderFinanceiro(d){
+ finPaginaAtual=d.pagina;finPaginas=d.paginas;
+ el('finAmbiente').textContent=d.escopo==='teste'?'AMBIENTE DE TESTE — registros fictícios separados dos reais.':'Registros manuais da produção, não conciliados automaticamente.';
+ el('finTotais').replaceChildren(...Object.entries(estadosFin).map(([estado,nome])=>{
+  const t=d.totais[estado],card=elemento('div','','fin-card');
+  card.append(elemento('small',nome),elemento('strong',moedaFin(t.centavos)),elemento('small',t.registros+' registro(s)'));return card;
+ }));
+ el('finVendas').textContent=d.registros+' registro(s) no período. '+(d.vendasInformadas?moedaFin(d.vendasCentavos)+' em valores de itens informados em '+d.vendasInformadas+' registro(s) ativos.':'Nenhum valor de item ativo informado.')+' Não corresponde a pedidos únicos nem a recebimentos do mês.';
+ el('finPlataformas').replaceChildren(...d.porPlataforma.map(p=>elemento('p',plataformasFin[p.plataforma]+' · pendentes '+moedaFin(p.pendente)+' · aprovadas '+moedaFin(p.aprovada)+' · pagas '+moedaFin(p.paga),'muted')));
+ el('finLista').replaceChildren(...d.itens.map(r=>{
+  const a=elemento('article','','fin-registro');a.append(elemento('h3',r.produto||r.referencia),elemento('p',plataformasFin[r.plataforma]+' · '+r.referencia+' · '+r.dataVenda,'muted'),elemento('p',estadosFin[r.estado]+' · '+moedaFin(r.comissaoCentavos)+(r.dataPagamento?' · pago em '+r.dataPagamento:'')));
+  const editar=elemento('button','Atualizar','secondary');editar.type='button';editar.onclick=()=>{if(!finOcupado){preencherFin(r);el('finTituloForm').scrollIntoView({block:'start'})}};
+  const historico=elemento('button','Histórico','secondary');historico.type='button';historico.onclick=()=>consultarHistoricoFin(r.id);
+  a.append(editar,historico);return a;
+ }));
+ if(!d.itens.length)el('finLista').append(elemento('p','Nenhum registro neste período.','muted'));
+ el('finPagina').textContent='Página '+d.pagina+' de '+d.paginas;el('finDados').hidden=false;controlesFin();
+}
+async function respostaFin(r){
+ if(!r.ok){if(r.status===401||r.status===403)limparFinanceiro();throw Error(await r.text()||'Não foi possível consultar o financeiro.')}
+ return r.json();
+}
+async function atualizarFinanceiro(pagina=1){
+ if(finOcupado)return;
+ if(!finConsultaIniciada){finConsultaIniciada=true;preencherFin()}
+ const geracao=finGeracao;finOcupado=true;controlesFin();el('finStatus').textContent='Consultando…';
+ try{
+  const p=new URLSearchParams({mes:el('finMes').value||'todos',pagina:String(pagina)});
+  const d=await respostaFin(await chamarAdmin('/api/financeiro?'+p));
+  if(geracao===finGeracao){renderFinanceiro(d);el('finHistorico').replaceChildren();el('finStatus').textContent='Atualizado.';return true}
+ }catch(e){if(geracao===finGeracao)el('finStatus').textContent=e.message;return false}
+ finally{finOcupado=false;controlesFin()}
+}
+async function consultarHistoricoFin(id){
+ if(finOcupado)return;const geracao=finGeracao;finOcupado=true;controlesFin();
+ try{
+  const d=await respostaFin(await chamarAdmin('/api/financeiro?registro='+encodeURIComponent(id)));
+  if(geracao!==finGeracao)return;
+  el('finHistorico').replaceChildren(elemento('h3','Últimas alterações do registro'),...d.eventos.map(e=>elemento('p',
+   new Date(e.atualizado).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · '+e.motivo+' · '+(e.anterior?estadosFin[e.anterior.estado]+' '+moedaFin(e.anterior.comissaoCentavos)+' → ':'')+estadosFin[e.novo.estado]+' '+moedaFin(e.novo.comissaoCentavos),'muted')));
+ }catch(e){el('finStatus').textContent=e.message}
+ finally{finOcupado=false;controlesFin()}
+}
+el('finConsultar').onclick=()=>atualizarFinanceiro(1);
+el('finAnterior').onclick=()=>atualizarFinanceiro(finPaginaAtual-1);
+el('finProxima').onclick=()=>atualizarFinanceiro(finPaginaAtual+1);
+el('finCancelar').onclick=()=>{if(!finOcupado)preencherFin()};
+el('finForm').onsubmit=async e=>{
+ e.preventDefault();if(finOcupado)return;
+ const geracao=finGeracao;
+ try{
+  const b={acao:finEdicao?'corrigir':'registrar',confirmado:true,plataforma:el('finPlataforma').value,referencia:el('finReferencia').value,produto:el('finProduto').value,
+   dataVenda:el('finDataVenda').value,estado:el('finEstado').value,comissaoCentavos:centavosFin(el('finComissao').value),vendaCentavos:centavosFin(el('finVenda').value,true),
+   dataPagamento:el('finPagamento').value||null,...(finEdicao?{...finEdicao,motivo:el('finMotivo').value}:{})};
+  if(!confirm('Confirme o registro manual com os dados do relatório. Nenhum pagamento será realizado.'))return;
+  finOcupado=true;controlesFin();
+  await respostaFin(await chamarAdmin('/api/financeiro',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}));
+  if(geracao!==finGeracao)return;
+  preencherFin();finOcupado=false;const consultado=await atualizarFinanceiro(1);
+  if(geracao===finGeracao)el('finStatus').textContent=consultado?'Registro salvo. Confira o período selecionado.':'Registro salvo, mas a consulta precisa ser atualizada.';
+ }catch(e){el('finStatus').textContent=e.message}
+ finally{finOcupado=false;controlesFin()}
+};
+
 function renderDesempenho(data){
  const d=data.desempenho;if(!d)return;
  el('semanaAcessos').textContent=d.semana+' acesso(s)';
@@ -394,6 +499,6 @@ el('atualizar').onclick=async()=>{el('atualizar').disabled=true;el('aviso').text
  const r=await chamarAdmin('/api/divulgacao',{cache:'no-store'});
  if(!r.ok)throw Error([401,429].includes(r.status)?await r.text():'Painel indisponível.');
  render(await r.json());el('aviso').textContent='Atualizado.';
-}catch(e){el('dados').hidden=true;el('aviso').textContent=e.message}finally{el('atualizar').disabled=false}};
-el('chave').oninput=()=>{sessaoMfa='';el('codigoMfa').value='';el('dados').hidden=true;el('lista').replaceChildren();el('reusarLocucao').checked=false;limparAudioLocucao();renderMateriais([])};
+}catch(e){el('dados').hidden=true;limparFinanceiro();el('aviso').textContent=e.message}finally{el('atualizar').disabled=false}};
+el('chave').oninput=()=>{sessaoMfa='';el('codigoMfa').value='';el('dados').hidden=true;el('lista').replaceChildren();el('reusarLocucao').checked=false;limparAudioLocucao();renderMateriais([]);limparFinanceiro()};
 </script></body></html>
