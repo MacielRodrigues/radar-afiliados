@@ -6,7 +6,7 @@ import {FluxoShopee} from "./fluxo-shopee.js";
 import {Divulgacao} from "./divulgacao.js";
 import {MonitorInscritos} from "./monitor.js";
 import {formatarOferta} from "./formato-oferta.js";
-import {catalogo, paginaCatalogo, filtrosCatalogo, CATALOGO_CANONICO} from "./catalogo-publico.js";
+import {catalogo, paginaCatalogo, filtrosCatalogo, ofertaSelecionada, CATALOGO_CANONICO} from "./catalogo-publico.js";
 import {reposicao} from "./reposicao.js";
 import {rotaTikTok} from "./tiktok.js";
 import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
@@ -20,7 +20,7 @@ import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
 import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
 import {CliquesProduto,scriptCliques} from "./cliques-produto.js";
-const VERSION = "1.5.9-preview";
+const VERSION = "1.5.10-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -279,7 +279,7 @@ export class Fila {
     if (caminho === '/catalogo-publico') {
       if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
       const u=new URL(request.url);
-      return paginaCatalogo(catalogo(this.sql),request.method,200,{filtros:filtrosCatalogo(u.searchParams),indexavel:u.searchParams.get("indexavel")==="1"});
+      return paginaCatalogo(catalogo(this.sql),request.method,200,{filtros:filtrosCatalogo(u.searchParams),indexavel:u.searchParams.get("indexavel")==="1",oferta:ofertaSelecionada(u.searchParams)});
     }
     if (caminho === '/catalogo-clique' && request.method==='POST'){
       const body=await request.json();
@@ -287,7 +287,7 @@ export class Fila {
     }
     if (caminho === '/divulgacao-painel' && request.method==='GET')
       return Response.json({...this.divulgacao.painel(),cliquesProduto:this.cliquesProduto.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
-    if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method);
+    if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method,Date.now(),ofertaSelecionada(new URL(request.url).searchParams));
     if (caminho === '/shopee-fluxo') {
       if(request.method==='GET')return Response.json(this.fluxoShopee.status(),{headers:{'Cache-Control':'no-store'}});
       if(request.method==='POST')return Response.json(await this.fluxoShopee.executar(),{headers:{'Cache-Control':'no-store'}});
@@ -470,6 +470,7 @@ async function rotear(request,env) {
       const interno=new URL('https://interno/catalogo-publico');
       if(filtros.q)interno.searchParams.set('q',filtros.q);
       if(filtros.categoria)interno.searchParams.set('categoria',filtros.categoria);
+      const oferta=ofertaSelecionada(u.searchParams);if(oferta)interno.searchParams.set('oferta',String(oferta));
       if(u.origin===new URL(CATALOGO_CANONICO).origin)interno.searchParams.set('indexavel','1');
       try {return await fila(env).fetch(new Request(interno,{method:request.method}));}
       catch {return paginaCatalogo([],request.method,503,{filtros});}
@@ -477,7 +478,12 @@ async function rotear(request,env) {
     if (path.startsWith('/r/')) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405});
       if(!/^\/r\/[a-z-]{1,40}$/.test(path))return new Response(null,{status:404});
-      try{return await fila(env).fetch(new Request('https://interno'+path,{method:request.method}));}
+      const interno=new URL('https://interno'+path);
+      if(path==='/r/indicacao-produto'){
+        const oferta=ofertaSelecionada(url.searchParams);if(!oferta)return new Response(null,{status:404});
+        interno.searchParams.set('oferta',String(oferta));
+      }
+      try{return await fila(env).fetch(new Request(interno,{method:request.method}));}
       catch{return new Response('Canal temporariamente indisponível.',{status:503});}
     }
     if(path==='/api/reposicao/preparar'){

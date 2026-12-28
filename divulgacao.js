@@ -17,7 +17,8 @@ const campanhas=[
   {id:'catalogo-facebook',canal:'Facebook',publico:'Seguidores da página própria ou comunidades que permitem a divulgação',chamada:'Encontre ofertas recentes e confira os preços nas lojas no catálogo do Radar Ofertas Brasil.',acao:'Página própria ou parceria autorizada · catálogo',destino:'/ofertas'}
 ];
 const origemCatalogo={id:'catalogo-telegram',canal:'Site',acao:'Convite dentro do catálogo',destino:CANAL,interno:true};
-const origens=[...campanhas,origemCatalogo];
+const origemIndicacao={id:"indicacao-produto",canal:"Indicações",acao:"Compartilhamento voluntário de ofertas",destino:"/ofertas",interno:true};
+const origens=[...campanhas,origemCatalogo,origemIndicacao];
 const deslocarDia=(dia,n)=>new Date(Date.parse(dia+'T00:00:00Z')+n*DIA).toISOString().slice(0,10);
 const texto=(c,link)=>c.chamada+'\n\n'+link+'\n\nPodemos receber comissão por compras elegíveis. Preços e disponibilidade podem mudar.';
 function basePublica(s){
@@ -73,15 +74,16 @@ export class Divulgacao {
     const cliques=new Map(this.sql.exec('SELECT campanha,total FROM divulgacao_cliques').toArray().map(x=>[x.campanha,x.total]));
     const envios=this.sql.exec('SELECT estado,count(*) AS total FROM divulgacao_envios GROUP BY estado').toArray();
     const lista=campanhas.map(c=>({...c,caminho:'/r/'+c.id,cliques:cliques.get(c.id)||0}));
-    const total=lista.reduce((n,c)=>n+c.cliques,0)+(cliques.get(origemCatalogo.id)||0);
+    const total=lista.reduce((n,c)=>n+c.cliques,0)+(cliques.get(origemCatalogo.id)||0)+(cliques.get(origemIndicacao.id)||0);
     return {canal:CANAL,automatico:enabled(this.env),destinosAutorizados:destinos(this.env).length,cliques:total,
-      campanhas:lista,envios,desempenho:this.desempenho(agora),conviteCatalogo:cliques.get(origemCatalogo.id)||0,recomendacao:total===0?'Comece com uma publicação própria ou parceria autorizada.':
+      campanhas:lista,envios,desempenho:this.desempenho(agora),indicacoes:cliques.get(origemIndicacao.id)||0,conviteCatalogo:cliques.get(origemCatalogo.id)||0,recomendacao:total===0?'Comece com uma publicação própria ou parceria autorizada.':
       'Consulte os acessos recentes por canal. Acessos podem incluir robôs e prévias, não representam inscritos únicos ou vendas.'};
   }
-  redirecionar(id,method,agora=Date.now()){
+  redirecionar(id,method,agora=Date.now(),oferta=null){
     const campanha=origens.find(c=>c.id===id);
     if(!campanha)return new Response('Campanha não encontrada.',{status:404});
     if(!['GET','HEAD'].includes(method))return new Response(null,{status:405});
+    if(id===origemIndicacao.id&&(!Number.isSafeInteger(oferta)||oferta<1))return new Response('Indicação inválida.',{status:404});
     if(method==='GET'){
       this.sql.exec('INSERT INTO divulgacao_cliques(campanha,total) VALUES(?,1) ON CONFLICT(campanha) DO UPDATE SET total=total+1',id);
       try{
@@ -89,7 +91,7 @@ export class Divulgacao {
         this.limparMedicao(agora);
       }catch{console.log('Falha local na medição diária de campanhas');}
     }
-    return new Response(null,{status:302,headers:{Location:campanha.destino||CANAL,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+    return new Response(null,{status:302,headers:{Location:id===origemIndicacao.id?'/ofertas?oferta='+oferta:campanha.destino||CANAL,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
   async executar(enviar=fetch,agora=Date.now()){
     try{this.limparMedicao(agora);}catch{console.log('Falha local na limpeza da medição diária');}

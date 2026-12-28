@@ -3,6 +3,13 @@ import {dataBrasilia} from './monitor.js';
 
 // Somente evento agregado de clique: o link oficial continua direto para a loja.
 export const scriptCliques=()=>new Response(`document.addEventListener('click',function(e){
+ const copiar=e.target.closest?.('button[data-copiar-oferta]');
+ if(copiar&&e.isTrusted){
+  const url=copiar.dataset.copiarOferta;
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>{copiar.textContent='Copiado!';}).catch(()=>prompt('Copie o link da oferta:',url));
+  else prompt('Copie o link da oferta:',url);
+  return;
+ }
  const a=e.target.closest?.('a[data-oferta-id]');
  if(!a||!e.isTrusted)return;
  const id=Number(a.dataset.ofertaId);

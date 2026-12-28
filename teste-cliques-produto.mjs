@@ -38,8 +38,8 @@ test('produto: somente oferta elegível; link oficial permanece direto e script 
  assert.doesNotMatch(html,/data-oferta-id="[234]"/);
  const script=await(await get('/catalogo-cliques.js')).text();let cb,events=[];
  vm.runInNewContext(script,{document:{addEventListener:(event,f)=>{assert.equal(event,'click');cb=f}},fetch:(url,opt)=>{events.push({url,opt});return Promise.resolve()}});
- cb({isTrusted:false,target:{closest:()=>({dataset:{ofertaId:'1'}})}});assert.equal(events.length,0);
- cb({isTrusted:true,target:{closest:()=>({dataset:{ofertaId:'1'}})}});assert.equal(events.length,1);
+ cb({isTrusted:false,target:{closest:selector=>selector==='a[data-oferta-id]'?{dataset:{ofertaId:'1'}}:null}});assert.equal(events.length,0);
+ cb({isTrusted:true,target:{closest:selector=>selector==='a[data-oferta-id]'?{dataset:{ofertaId:'1'}}:null}});assert.equal(events.length,1);
  assert.equal(events[0].url,'/api/catalogo/clique');assert.equal(events[0].opt.credentials,'omit');assert.equal(events[0].opt.keepalive,true);
  assert.equal(events[0].opt.body,'{"id":1}');
  assert.equal((await registrar({id:1})).status,204);
