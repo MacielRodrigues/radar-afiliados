@@ -1,0 +1,6 @@
+# Radar IA — etapa 1 (prévia 1.5.0)
+Núcleo isolado, sem integração ao Worker, sem deploy e sem alterações no cron, fila, flags ou credenciais. Rode `node --test radar-ia/teste-ia-orquestrador.mjs` com Node 24. Sete testes simulados aprovados.
+- Candidatos: Groq, Gemini, OpenRouter, Cloudflare, Mistral, SambaNova. Nenhum conectado nesta etapa. Não afirmar gratuidade comercial ou disponibilidade antes de verificar as regras oficiais de cada modelo/conta.
+- Roteamento exclusivamente de simulações, no máximo duas tentativas por padrão (máximo três), reserva persistente de cota por dia UTC antes da tentativa, bloqueio de modos pagos/reais e resposta inválida. A simulação usa SQLite Node; adaptar ao Durable Object da plataforma na etapa de integração.
+- Plano local de seis agentes: pesquisa, estratégia, design, produção, divulgação, análise. Produz rascunhos verificáveis a partir de dados fornecidos; não consulta marketplaces, não gera mídia, não publica e não valida estoque ou comissão.
+- Próxima etapa: verificar condições comerciais e gratuitas, escolher um provedor, implementar sua integração com autorização explícita e teto de gasto zero, persistir cotas no Worker e validar apenas em prévia. Sem fallback para modelo pago. Revisar licenças para FFmpeg e Piper TTS antes de adicionar produção de mídia.
