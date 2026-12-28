@@ -3,7 +3,7 @@ import {falhaHTTP,classificarExcecao,classificarCloudflare,proximaPermitida,rese
 import {selecionarOfertas} from '../selecao.js';
 import {MODELO_CF,origemCloudflare} from './cloudflare-ai.mjs';
 import {MODELO as MODELO_OR,origemPermitida} from './openrouter.mjs';
-import {statusGroq,chamadaGroq} from './groq.mjs';
+import {statusGroq,chamadaGroq,preparoGroq} from './groq.mjs';
 import {statusGemini,chamadaGemini} from './gemini.mjs';
 const PREVIEW='https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev';
 const TABELAS={cloudflare:'radar_ia_teste_cloudflare',openrouter:'radar_ia_teste_openrouter',groq:'radar_ia_teste_groq',gemini:'radar_ia_teste_gemini'};
@@ -92,7 +92,7 @@ export class CampanhaAI{
   const proxima=proximaPermitida(this.sql,id,row?.horario);
   return {provedor:id,estado:estado!=='disponivel'?estado:proxima>agora?'intervalo_minimo':'disponivel',ultimaTentativa:row?new Date(row.horario).toISOString():null,ultimoResultado:row?.estado??null,proximaPermitida:proxima?new Date(proxima).toISOString():null};
  }
- status(){return resposta({publicar:false,provedores:['cloudflare','openrouter','groq','gemini'].map(id=>this.statusProvedor(id))});}
+ status(){return resposta({publicar:false,provedores:['cloudflare','openrouter','groq','gemini'].map(id=>this.statusProvedor(id)),preparoGroq:preparoGroq(this.env)});}
  async executar(modo,agora=Date.now(),transport=fetch){
   if(!origemCampanha(this.env,PREVIEW))return resposta({estado:'desativado'},403);
   const dados=amostra(agora);
@@ -104,8 +104,10 @@ export class CampanhaAI{
    if(modo==='simulado_gemini')provedores.push(sim('gemini',sucesso));
    return resposta(await orquestrar({modo,dados,provedores}));
   }
-  if(modo!=='real')return resposta({estado:'modo_invalido'},400);
-  const provedores=['cloudflare','openrouter','groq','gemini'].map(id=>{
+  if(!['real','real_groq'].includes(modo))return resposta({estado:'modo_invalido'},400);
+  // Modo individual não tenta outros provedores; a reserva continua compartilhada.
+  const ordem=modo==='real_groq'?['groq']:['cloudflare','openrouter','groq','gemini'];
+  const provedores=ordem.map(id=>{
    const t=this.iniciar(id);
    return {id,disponivel:()=>this.statusProvedor(id,agora).estado,
     reservar:()=>reservarDiagnostico(this.sql,t,id,agora),

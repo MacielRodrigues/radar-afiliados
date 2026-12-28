@@ -4,6 +4,11 @@ import {falhaHTTP,classificarExcecao} from './diagnostico-provedor.mjs';
 export const MODELO_GROQ='openai/gpt-oss-20b';
 const ORIGEM='https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev';
 const chaveValida=e=>typeof e.RADAR_GROQ_API_KEY==='string'&&/^gsk_[A-Za-z0-9_-]{20,256}$/.test(e.RADAR_GROQ_API_KEY);
+// Somente metadados booleanos para o painel administrativo; nunca retorna a chave.
+export function preparoGroq(e,agora=Date.now()){
+ const expiracao=Date.parse(e.RADAR_IA_GROQ_FREE_ATE);
+ return {modelo:MODELO_GROQ,preview:e.PUBLICAR==='false'&&e.RADAR_IA_PREVIEW_ORIGIN===ORIGEM,ativado:e.RADAR_IA_GROQ_TESTE==='true',planoFreeConfirmado:e.RADAR_IA_GROQ_PLANO_FREE==='true'&&Number.isFinite(expiracao)&&expiracao>agora,credencialConfigurada:chaveValida(e),validadePlano:Number.isFinite(expiracao)&&expiracao>agora?new Date(expiracao).toISOString():null};
+}
 export function statusGroq(e,agora=Date.now()){
  if(e.PUBLICAR!=='false'||e.RADAR_IA_PREVIEW_ORIGIN!==ORIGEM||e.RADAR_IA_GROQ_TESTE!=='true')return 'desativado';
  if(e.RADAR_IA_GROQ_PLANO_FREE!=='true'||!(Date.parse(e.RADAR_IA_GROQ_FREE_ATE)>agora))return 'plano_nao_confirmado';

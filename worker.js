@@ -19,7 +19,7 @@ import {Rascunhos,envioFoto} from "./rascunhos.js";
 import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
 import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
-const VERSION = "1.5.6-preview";
+const VERSION = "1.5.7-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -418,7 +418,7 @@ async function rotear(request,env) {
       if(request.method==='POST'){
         try{
           body=await lerJsonLimitado(request,128);
-          if(body.confirmar!==true||!['simulado','simulado_groq','simulado_gemini','real'].includes(body.modo)||Object.keys(body).length!==2)return new Response('Confirmação e modo explícitos necessários.',{status:400});
+          if(body.confirmar!==true||!['simulado','simulado_groq','simulado_gemini','real','real_groq'].includes(body.modo)||Object.keys(body).length!==2)return new Response('Confirmação e modo explícitos necessários.',{status:400});
         }catch(e){return respostaEntrada(e);}
       }
       try{return await fila(env).fetch(new Request('https://interno/ia/campanha/teste',{method:request.method,body:body?JSON.stringify({modo:body.modo}):undefined}));}
