@@ -1,3 +1,4 @@
+import {falhaHTTP,classificarExcecao,classificarCloudflare,proximaPermitida,reservarDiagnostico,guardarEspera} from './diagnostico-provedor.mjs';
 // Prévia exclusiva: produtos fictícios, nenhuma leitura de clientes, fila ou canais externos.
 import {selecionarOfertas} from '../selecao.js';
 import {MODELO_CF,origemCloudflare} from './cloudflare-ai.mjs';
@@ -5,7 +6,6 @@ import {MODELO as MODELO_OR,origemPermitida} from './openrouter.mjs';
 import {statusGroq,chamadaGroq} from './groq.mjs';
 import {statusGemini,chamadaGemini} from './gemini.mjs';
 const PREVIEW='https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev';
-const DIA=86400000;
 const TABELAS={cloudflare:'radar_ia_teste_cloudflare',openrouter:'radar_ia_teste_openrouter',groq:'radar_ia_teste_groq',gemini:'radar_ia_teste_gemini'};
 const ANGULOS=['economia','praticidade','comparacao'];
 const resposta=(obj,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store'}});
@@ -50,7 +50,7 @@ export async function orquestrar({provedores,dados,modo}){
   catch{r={estado:'falha_provedor'};}
   const escolha=r?.estado==='ok'?validarEscolha(r.texto,dados.candidatos):null;
   const final=escolha?'aprovado':r?.estado==='ok'?'resposta_invalida':r?.estado||'falha_provedor';
-  p.finalizar(final);
+  p.finalizar(final,r);
   tentativas.push({provedor:p.id,estado:final});
   if(escolha)return {modo,estado:'aprovado',provedor:p.id,tentativas,dados,escolha:escolha.produto,angulo:escolha.angulo,anuncio:prepararAnuncio(escolha),publicar:false};
   // Custo inesperado ou sem comprovação: interrompe todo o lote.
@@ -66,13 +66,13 @@ async function chamadaCF(e,p){
   const m=d?.choices?.length===1?d.choices[0]?.message:null;
   return {estado:'ok',texto:m&&!m.tool_calls?.length?m.content:d?.response};
  }catch(err){
-  const s=String(err?.message??'');return {estado:/\b(429|3036)\b/.test(s)?'limite_provedor':/\b(402|403|5035)\b/.test(s)?'acesso_negado':'falha_provedor'};
+  return {estado:classificarCloudflare(err)};
  }
 }
 async function chamadaOR(e,p,transport=fetch){
  try{
   const res=await transport('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+e.RADAR_OPENROUTER_API_KEY},body:JSON.stringify({model:MODELO_OR,messages:[{role:'user',content:p}],max_tokens:128,stream:false,plugins:[],provider:{allow_fallbacks:false,data_collection:'deny',max_price:{prompt:0,completion:0,request:0}}})});
-  if(!res.ok){await res.body?.cancel();return {estado:res.status===429?'limite_provedor':res.status===402?'bloqueio_financeiro':res.status===401||res.status===403?'acesso_negado':'falha_provedor'};}
+  if(!res.ok)return falhaHTTP(res);
   const leitor=res.body?.getReader();if(!leitor)return {estado:'custo_nao_confirmado'};
   let tamanho=0,s='';const dec=new TextDecoder();
   try{while(true){const {done,value}=await leitor.read();if(done)break;tamanho+=value.byteLength;if(tamanho>65536){await leitor.cancel();return {estado:'custo_nao_confirmado'};}s+=dec.decode(value,{stream:true});}s+=dec.decode();}
@@ -81,7 +81,7 @@ async function chamadaOR(e,p,transport=fetch){
   if(d?.usage?.cost!==0)return {estado:'custo_nao_confirmado'};
   if(d.model!==MODELO_OR&&d.model!==MODELO_OR.replace(':free',''))return {estado:'modelo_nao_confirmado'};
   return {estado:'ok',texto:d?.choices?.length===1&&!d.choices[0]?.message?.tool_calls?.length?d.choices[0]?.message?.content:null};
- }catch{return {estado:'falha_provedor'};}
+ }catch(e){return {estado:classificarExcecao(e)};}
 }
 export class CampanhaAI{
  constructor(sql,env){this.sql=sql;this.env=env;}
@@ -89,7 +89,8 @@ export class CampanhaAI{
  statusProvedor(id,agora=Date.now()){
   const t=this.iniciar(id),row=this.sql.exec('SELECT horario,estado FROM '+t+' WHERE id=1').toArray()[0];
   const estado=id==='gemini'?statusGemini(this.env,agora):id==='groq'?statusGroq(this.env,agora):(id==='cloudflare'?cfLivre(this.env):orLivre(this.env))?'disponivel':'configuracao_ou_plano_pendente';
-  return {provedor:id,estado:estado!=='disponivel'?estado:row&&row.horario>agora-DIA?'intervalo_minimo':'disponivel',ultimaTentativa:row?new Date(row.horario).toISOString():null,ultimoResultado:row?.estado??null,proximaPermitida:row?new Date(row.horario+DIA).toISOString():null};
+  const proxima=proximaPermitida(this.sql,id,row?.horario);
+  return {provedor:id,estado:estado!=='disponivel'?estado:proxima>agora?'intervalo_minimo':'disponivel',ultimaTentativa:row?new Date(row.horario).toISOString():null,ultimoResultado:row?.estado??null,proximaPermitida:proxima?new Date(proxima).toISOString():null};
  }
  status(){return resposta({publicar:false,provedores:['cloudflare','openrouter','groq','gemini'].map(id=>this.statusProvedor(id))});}
  async executar(modo,agora=Date.now(),transport=fetch){
@@ -107,9 +108,9 @@ export class CampanhaAI{
   const provedores=['cloudflare','openrouter','groq','gemini'].map(id=>{
    const t=this.iniciar(id);
    return {id,disponivel:()=>this.statusProvedor(id,agora).estado,
-    reservar:()=>this.sql.exec("INSERT INTO "+t+" VALUES(1,?,'iniciado') ON CONFLICT(id) DO UPDATE SET horario=excluded.horario,estado='iniciado' WHERE "+t+".horario<=? RETURNING horario",agora,agora-DIA).toArray().length===1,
+    reservar:()=>reservarDiagnostico(this.sql,t,id,agora),
     responder:p=>id==='cloudflare'?chamadaCF(this.env,p):id==='openrouter'?chamadaOR(this.env,p,transport):id==='groq'?chamadaGroq(this.env,p,transport):chamadaGemini(this.env,p,transport),
-    finalizar:estado=>this.sql.exec('UPDATE '+t+' SET estado=? WHERE id=1 AND horario=?',estado,agora)};
+    finalizar:(estado,r)=>{guardarEspera(this.sql,id,r,agora);this.sql.exec('UPDATE '+t+' SET estado=? WHERE id=1 AND horario=?',estado,agora);}};
   });
   return resposta(await orquestrar({provedores,dados,modo}));
  }

@@ -1,3 +1,4 @@
+import {falhaHTTP,classificarExcecao} from './diagnostico-provedor.mjs';
 // Terceiro provedor. Não ativa por padrão; plano Free da organização deve ser verificado
 // e confirmado com prazo curto. Nunca solicita cartão, upgrade ou fallback pago.
 export const MODELO_GROQ='openai/gpt-oss-20b';
@@ -19,7 +20,7 @@ export async function chamadaGroq(e,p,transport=fetch){
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+e.RADAR_GROQ_API_KEY},
    body:JSON.stringify({model:MODELO_GROQ,messages:[{role:'user',content:p}],max_completion_tokens:512,reasoning_effort:'low',response_format:{type:'json_object'},temperature:0,stream:false})
   });
-  if(!res.ok){await res.body?.cancel();return {estado:res.status===429?'limite_provedor':res.status===402?'bloqueio_financeiro':res.status===401||res.status===403?'acesso_negado':'falha_provedor'};}
+  if(!res.ok)return falhaHTTP(res);
   const leitor=res.body?.getReader();if(!leitor)return {estado:'resposta_invalida'};
   let bytes=0,s='';const dec=new TextDecoder();
   try{while(true){const {done,value}=await leitor.read();if(done)break;bytes+=value.byteLength;if(bytes>65536){await leitor.cancel();return {estado:'resposta_invalida'};}s+=dec.decode(value,{stream:true});}s+=dec.decode();}
@@ -28,5 +29,5 @@ export async function chamadaGroq(e,p,transport=fetch){
   if(d?.model!==MODELO_GROQ)return {estado:'modelo_nao_confirmado'};
   const m=d?.choices?.length===1?d.choices[0]?.message:null;
   return {estado:'ok',texto:m&&!m.tool_calls?.length?m.content:null};
- }catch{return {estado:'falha_provedor'};}
+ }catch(e){return {estado:classificarExcecao(e)};}
 }

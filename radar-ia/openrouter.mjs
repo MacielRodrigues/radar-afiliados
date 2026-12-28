@@ -1,8 +1,8 @@
+import {falhaHTTP,classificarExcecao,proximaPermitida,reservarDiagnostico,guardarEspera} from './diagnostico-provedor.mjs';
 // Diagnóstico real manual, desativado por padrão. Sem prompt ou modelo do operador.
 export const MODELO='google/gemma-4-26b-a4b-it:free';
 const URL_API='https://openrouter.ai/api/v1/chat/completions';
 const TOKEN_RESPOSTA='RADAR_OK';
-const INTERVALO=86400000;
 const cfg=env=>env.PUBLICAR==='false' && env.RADAR_IA_OPENROUTER_TESTE==='true';
 const chave=env=>typeof env.RADAR_OPENROUTER_API_KEY==='string' && /^sk-or-v1-[A-Za-z0-9_-]{16,256}$/.test(env.RADAR_OPENROUTER_API_KEY);
 export function origemPermitida(env,origem){
@@ -28,14 +28,14 @@ export async function diagnostico(env,transport=fetch){
    headers:{'Content-Type':'application/json','Authorization':'Bearer '+env.RADAR_OPENROUTER_API_KEY},
    body:JSON.stringify({model:MODELO,messages:[{role:'user',content:'Responda somente RADAR_OK, sem explicações.'}],max_tokens:64,stream:false,plugins:[],provider:{allow_fallbacks:false,data_collection:'deny',max_price:{prompt:0,completion:0,request:0}}})
   });
-  if(!res.ok){await res.body?.cancel();return resultado(res.status===429?'limite_provedor':res.status===401||res.status===403?'acesso_negado':res.status===402?'bloqueio_financeiro':'falha_provedor');}
+  if(!res.ok){const r=await falhaHTTP(res);return resultado(r.estado,r.aguardarAte?{aguardarAte:r.aguardarAte}:{});}
   const data=await jsonLimitado(res);
   if(data?.usage?.cost!==0)return resultado('custo_nao_confirmado');
   const model=data?.model;
   if(model!==MODELO&&model!==MODELO.replace(':free',''))return resultado('modelo_nao_confirmado');
   if(data?.choices?.length!==1||data.choices[0]?.message?.content?.trim()!==TOKEN_RESPOSTA)return resultado('resposta_invalida');
   return resultado('aprovado',{custoUSD:0});
- }catch{return resultado('falha_ou_timeout');}
+ }catch(e){return resultado(classificarExcecao(e,'falha_ou_timeout'));}
 }
 // O Durable Object existente mantém a reserva atômica antes de chamar a rede.
 // Reserva por 24h mesmo em falha, interrupção ou timeout.
@@ -46,16 +46,16 @@ export class TesteOpenRouter{
   if(!cfg(this.env))return resposta(resultado('desativado'));
   if(!chave(this.env))return resposta(resultado('credencial_pendente'));
   this.iniciar();const row=this.sql.exec('SELECT horario,estado FROM radar_ia_teste_openrouter WHERE id=1').toArray()[0];
-  return resposta(resultado(row?.estado??'pronto_para_teste',{ultimaTentativa:row?new Date(row.horario).toISOString():null,proximaPermitida:row?new Date(row.horario+INTERVALO).toISOString():null}));
+  return resposta(resultado(row?.estado??'pronto_para_teste',{ultimaTentativa:row?new Date(row.horario).toISOString():null,proximaPermitida:row?new Date(proximaPermitida(this.sql,'openrouter',row.horario)).toISOString():null}));
  }
  async executar(agora=Date.now(),transport=fetch){
   if(!cfg(this.env))return resposta(resultado('desativado'),403);
   if(!chave(this.env))return resposta(resultado('credencial_pendente'),409);
   this.iniciar();
-  const reserva=this.sql.exec("INSERT INTO radar_ia_teste_openrouter VALUES(1,?,'iniciado') ON CONFLICT(id) DO UPDATE SET horario=excluded.horario,estado='iniciado' WHERE radar_ia_teste_openrouter.horario<=? RETURNING horario",agora,agora-INTERVALO).toArray();
-  if(!reserva.length)return resposta(resultado('intervalo_minimo'),429);
+  if(!reservarDiagnostico(this.sql,'radar_ia_teste_openrouter','openrouter',agora))return resposta(resultado('intervalo_minimo'),429);
   const r=await diagnostico(this.env,transport);
+  guardarEspera(this.sql,'openrouter',r,agora);
   this.sql.exec('UPDATE radar_ia_teste_openrouter SET estado=? WHERE id=1 AND horario=?',r.estado,agora);
-  return resposta(r);
+  return resposta({...r,proximaPermitida:new Date(proximaPermitida(this.sql,'openrouter',agora)).toISOString()});
  }
 }
