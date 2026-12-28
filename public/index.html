@@ -35,6 +35,11 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <label>Código do autenticador (se ativado)<input id="codigoMfa" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
 <button id="atualizar">Atualizar histórico e modo</button>
 <p id="modo" role="status">Consulte o modo antes de agendar.</p>
+<details class="card" style="border:1px solid #475569;padding:14px"><summary>IA — diagnóstico OpenRouter (prévia)</summary>
+<p>Teste manual de conectividade, sem gerar campanhas ou publicar. Uma tentativa por 24 horas.</p>
+<button type="button" id="iaStatus">Consultar situação da IA</button>
+<button type="button" id="iaTeste" disabled style="margin-top:8px">Executar teste gratuito</button>
+<p id="iaResultado" role="status"></p></details>
 <section id="operacao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Funcionamento automático</h3><p id="operacaoEstado" role="status"></p><p id="operacaoHorarios"></p><p id="operacaoResultados"></p><small>O ciclo verifica a fila a cada 15 minutos. Um ciclo concluído não garante postagem ou venda. Atualize o histórico para consultar novamente.</small></section>
 <section id="reposicao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Reposição de ofertas</h3><p id="estoqueStatus" role="status"></p><p id="estoqueDetalhe"></p><button type="button" id="prepararLote">Preparar novo lote</button><small>Meta sugerida: 6 ofertas nas próximas 24 horas. Use somente links oficiais já gerados e revisados.</small>
 <details id="preparacaoInteligente" style="margin-top:14px"><summary>Selecionar e preparar ofertas</summary>
@@ -348,6 +353,25 @@ el('aprovarRascunhos').onclick=()=>{
 el('chave').addEventListener('input',()=>{geracaoRascunhos++;modoRascunhos=null;rascunhosAtuais=[];el('areaRascunhos').hidden=true;el('listaRascunhos').replaceChildren();el('importarRascunhos').value='';el('statusRascunhos').textContent='';limparEditorR();});
 atualizarPreviaR();
 
+let iaOcupado=false;
+async function verificarIA(teste=false){
+ if(iaOcupado)return;
+ if(teste&&!confirm('Executar uma única chamada de diagnóstico gratuito? Não será publicada nenhuma oferta.'))return;
+ iaOcupado=true;el('iaStatus').disabled=true;el('iaTeste').disabled=true;el('iaResultado').textContent='Consultando…';
+ try{
+  const r=await chamarAdmin('/api/ia/openrouter/teste',{method:teste?'POST':'GET',headers:{'Content-Type':'application/json'},body:teste?JSON.stringify({confirmar:true}):undefined});
+  if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error(r.status===403?'Diagnóstico não habilitado nesta prévia.':r.status===401?'Confira a chave e a sessão do painel.':'Diagnóstico indisponível.');
+  const d=await r.json();
+  const rotulos={pronto_para_teste:'Pronto para testar',aprovado:'Diagnóstico aprovado',credencial_pendente:'Credencial pendente',desativado:'Desativado',intervalo_minimo:'Aguarde 24 horas',limite_provedor:'Limite do provedor',bloqueio_financeiro:'Bloqueio financeiro',acesso_negado:'Acesso negado',custo_nao_confirmado:'Custo não confirmado: interrompido',modelo_nao_confirmado:'Modelo não confirmado',resposta_invalida:'Resposta inválida',falha_ou_timeout:'Falha ou tempo esgotado',iniciado:'Tentativa registrada'};
+  el('iaResultado').textContent=(rotulos[d.estado]||'Diagnóstico não confirmado')+(d.custoUSD===0?' · Custo informado: US$ 0':'')+(d.proximaPermitida?' · Próxima tentativa: '+new Date(d.proximaPermitida).toLocaleString('pt-BR'):'');
+  if(!teste&&r.ok&&(d.estado==='pronto_para_teste'||(d.proximaPermitida&&Date.parse(d.proximaPermitida)<=Date.now())))el('iaTeste').disabled=false;
+ }catch(e){el('iaResultado').textContent=e.message;}
+ finally{iaOcupado=false;el('iaStatus').disabled=false;}
+}
+el('iaStatus').onclick=()=>verificarIA();
+el('iaTeste').onclick=()=>verificarIA(true);
+el('chave').addEventListener('input',()=>{el('iaTeste').disabled=true;el('iaResultado').textContent='';});
+
 async function copiar(){
 try{
 await navigator.clipboard.writeText('https://meli.la/15EmBsR');
@@ -359,4 +383,5 @@ prompt('Copie o link:','https://meli.la/15EmBsR');
 </script>
 </body>
 </html>
+
 
