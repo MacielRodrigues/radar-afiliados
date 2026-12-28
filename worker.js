@@ -20,7 +20,7 @@ import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
 import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
 import {CliquesProduto,scriptCliques} from "./cliques-produto.js";
-const VERSION = "1.5.10-preview";
+const VERSION = "1.5.11-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -286,7 +286,7 @@ export class Fila {
       return new Response(null,{status:this.cliquesProduto.registrar(body.id)?204:404});
     }
     if (caminho === '/divulgacao-painel' && request.method==='GET')
-      return Response.json({...this.divulgacao.painel(),cliquesProduto:this.cliquesProduto.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
+      return Response.json({...this.divulgacao.painel(),materiais:catalogo(this.sql).map(({id,titulo,loja,categoria,validade})=>({id,titulo,loja,categoria,validade})),cliquesProduto:this.cliquesProduto.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
     if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method,Date.now(),ofertaSelecionada(new URL(request.url).searchParams));
     if (caminho === '/shopee-fluxo') {
       if(request.method==='GET')return Response.json(this.fluxoShopee.status(),{headers:{'Cache-Control':'no-store'}});

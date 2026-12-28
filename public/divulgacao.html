@@ -10,6 +10,7 @@
 <section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
 <section><h2>Desempenho dos últimos 7 dias</h2><div class="stat" id="semanaAcessos">—</div><p id="semanaComparacao" class="muted"></p><div id="canaisRecentes"></div><p id="conviteCatalogo" class="muted"></p><p id="indicacoes" class="muted"></p><details><summary>Acessos por dia e origem</summary><div id="diasRecentes"></div><div id="origensRecentes"></div></details><p class="muted">Contagem de acessos, não de pessoas únicas, inscrições ou vendas. Hoje e o primeiro dia de medição podem estar incompletos. Os dias anteriores ao início da medição não são estimados.</p></section>
 <section><h2>Cliques nos produtos · últimos 7 dias</h2><div class="stat" id="totalProdutos">—</div><div id="produtosRecentes"></div><p class="muted">Cliques no botão do catálogo, não vendas nem visitantes únicos. O navegador pode bloquear a medição e os limites podem reduzir a contagem. Não há atribuição individual de produto a canal.</p></section>
+<section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><p class="muted">Vídeo vertical de 12 segundos, sem áudio. O formato depende do navegador. Arquivos são baixados localmente; nada é publicado.</p></section>
 <h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
 <script>
 let sessaoMfa='';
@@ -60,6 +61,156 @@ function arte(c,url,vertical=false){
  g.font='25px system-ui';g.fillText('Publicidade • Podemos receber comissão',70,vertical?1570:965,940);
  const a=document.createElement('a');a.download='radar-'+c.id+(vertical?'-vertical':'')+'.png';a.href=canvas.toDataURL('image/png');a.click();
 }
+let materiais=[],fotoMaterial=null,gerandoVideo=false,versaoFoto=0;
+const origemOficial='https://radar-afiliados.rmaciel277.workers.dev';
+const emTeste=()=>location.origin!==origemOficial;
+function linkMaterial(p){return new URL('/r/indicacao-produto?oferta='+p.id,location.origin).href}
+function produtoValido(p){return !!p&&Number.isSafeInteger(p.id)&&p.id>0&&Number.isFinite(p.validade)&&p.validade>Date.now()}
+function legendaProduto(p){
+ if(!produtoValido(p))throw Error('Oferta vencida. Consulte novamente.');
+ return (emTeste()?'[PRÉVIA — NÃO PUBLICAR]\n':'')+'#Publicidade\n'+p.titulo+'\n'+p.loja+' • Confira o preço e a disponibilidade na loja.\n\n'+linkMaterial(p)+'\n\nPodemos receber comissão por compras elegíveis.';
+}
+function limparFoto(){
+ versaoFoto++;if(fotoMaterial)fotoMaterial.close();fotoMaterial=null;el('fotoMaterial').value='';
+}
+function produtoAtual(){return materiais.find(p=>String(p.id)===el('produtoMaterial').value)}
+function atualizarMaterial(){
+ const p=produtoAtual(),valido=produtoValido(p);
+ el('legendaMaterial').value=valido?legendaProduto(p):'';
+ el('materialEstado').textContent=valido?(emTeste()?'PRÉVIA — não publique os materiais.':'Oferta disponível no catálogo. Revise antes de divulgar.'):'Nenhuma oferta válida. Consulte novamente.';
+ el('acoesMaterial').replaceChildren();
+ if(!valido)return;
+ for(const [nome,fn] of [
+  ['Copiar legenda',()=>copiar(legendaProduto(p))],
+  ['Copiar link',()=>{legendaProduto(p);copiar(linkMaterial(p))}],
+  ['Baixar arte 1:1',()=>baixarArteProduto(p,false)],
+  ['Baixar arte 9:16',()=>baixarArteProduto(p,true)],
+  ['Gerar vídeo 12 s',()=>baixarVideoProduto(p)]
+ ]){
+  const btn=elemento('button',nome,'secondary');
+  btn.disabled=gerandoVideo;
+  btn.onclick=async()=>{try{await fn()}catch(e){el('materialEstado').textContent=e.message}};
+  el('acoesMaterial').append(btn);
+ }
+}
+function renderMateriais(lista){
+ const selecao=el('produtoMaterial');limparFoto();
+ materiais=lista.filter(produtoValido);
+ selecao.replaceChildren(...materiais.map(p=>{const o=elemento('option',p.titulo+' — '+p.loja);o.value=String(p.id);return o}));
+ atualizarMaterial();
+}
+function linhaAjustada(g,texto,max,limite,fonte){
+ const palavras=String(texto).replace(/\s+/g,' ').trim().split(' ');
+ g.font='800 '+fonte+'px system-ui';
+ const partes=[];
+ for(const palavra of palavras){
+  let parte='';
+  for(const c of palavra){if(parte&&g.measureText(parte+c).width>max){partes.push(parte);parte=c}else parte+=c}
+  if(parte)partes.push(parte);
+ }
+ const linhas=[];let linha='';
+ for(const palavra of partes){
+  const proxima=linha?linha+' '+palavra:palavra;
+  if(linha&&g.measureText(proxima).width>max){linhas.push(linha);linha=palavra}else linha=proxima;
+ }
+ if(linha)linhas.push(linha);
+ return linhas.length<=limite?linhas:null;
+}
+function desenharProduto(canvas,p,foto=null,etapa=0){
+ const g=canvas.getContext('2d');if(!g)throw Error('Canvas indisponível.');
+ const W=canvas.width,H=canvas.height,s=W/1080,vertical=H>W;
+ g.save();g.scale(s,s);const h=H/s;
+ try{
+  g.fillStyle='#103e31';g.fillRect(0,0,1080,h);
+  g.fillStyle='#c7f292';g.fillRect(76,vertical?218:68,100,12);
+  g.font='700 37px system-ui';g.fillText('RADAR OFERTAS BRASIL',76,vertical?300:132,928);
+  g.fillStyle='#b8d8ca';g.font='500 30px system-ui';g.fillText(p.loja+' · '+p.categoria,76,vertical?365:192,928);
+  const y=vertical?445:258,limite=vertical?(foto?6:7):5,max=foto&&!vertical?510:928;
+  let tamanho=foto?65:87,linhas=null;
+  while(tamanho>=25&&!(linhas=linhaAjustada(g,p.titulo,max,limite,tamanho)))tamanho-=3;
+  if(!linhas){tamanho=25;linhas=linhaAjustada(g,p.titulo,max,30,tamanho).slice(0,limite);linhas[limite-1]='Confira o título no catálogo';}
+  g.font='800 '+tamanho+'px system-ui';g.fillStyle='#fff';
+  linhas.forEach((l,i)=>g.fillText(l,76,y+i*tamanho*1.16,max));
+  if(foto){
+   const bx=vertical?76:620,by=vertical?950:240,bw=vertical?928:384,bh=vertical?470:460;
+   const r=Math.min(bw/foto.width,bh/foto.height);
+   g.fillStyle='#fff';g.fillRect(bx,by,bw,bh);
+   g.drawImage(foto,bx+(bw-foto.width*r)/2,by+(bh-foto.height*r)/2,foto.width*r,foto.height*r);
+  }
+  if(!foto&&vertical){g.fillStyle='#b8d8ca';g.font='500 39px system-ui';g.fillText('Confira os detalhes na loja',76,1205,928);}
+  const cta=vertical?1500:760;
+  g.fillStyle='#c7f292';g.fillRect(76,cta,928,112);
+  g.fillStyle='#103e31';g.font='800 43px system-ui';
+  g.fillText(['Confira esta oferta','Consulte preço e disponibilidade','Acesse o link da legenda'][etapa%3],104,cta+73,870);
+  g.fillStyle='#fff';g.font='500 30px system-ui';g.fillText('Acesse o link que acompanha o anúncio',76,cta+170,928);
+  g.font='500 25px system-ui';g.fillText('Publicidade • Podemos receber comissão',76,vertical?1740:1010,928);
+  if(emTeste()){g.fillStyle='#ffe6a1';g.font='800 36px system-ui';g.fillText('PRÉVIA — NÃO PUBLICAR',76,vertical?1830:1055,928);}
+ }finally{g.restore()}
+}
+function downloadMaterial(url,nome){const a=document.createElement('a');a.download=nome;a.href=url;a.click()}
+function baixarArteProduto(p,vertical){
+ legendaProduto(p);const canvas=document.createElement('canvas');
+ canvas.width=1080;canvas.height=vertical?1920:1080;
+ desenharProduto(canvas,p,fotoMaterial);
+ downloadMaterial(canvas.toDataURL('image/png'),'radar-produto-'+p.id+(vertical?'-vertical':'-quadrado')+'.png');
+}
+async function baixarVideoProduto(p){
+ if(gerandoVideo)return;
+ legendaProduto(p);
+ const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
+ if(typeof MediaRecorder==='undefined'||typeof canvas.captureStream!=='function')throw Error('Gravação de vídeo não suportada. Use as artes e a legenda.');
+ const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+ if(!mime)throw Error('Formato de vídeo indisponível neste navegador.');
+ gerandoVideo=true;atualizarMaterial();el('produtoMaterial').disabled=true;el('fotoMaterial').disabled=true;
+ let stream,rec,intervalo,limite,foto=null;
+ try{
+  foto=fotoMaterial?await createImageBitmap(fotoMaterial).catch(()=>null):null;
+  desenharProduto(canvas,p,foto,0);
+  stream=canvas.captureStream(24);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1800000});
+  const chunks=[];
+  const blob=await new Promise((resolve,reject)=>{
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   rec.onerror=()=>reject(Error('Falha ao gravar o vídeo.'));
+   rec.onstop=()=>chunks.length?resolve(new Blob(chunks,{type:rec.mimeType||mime})):reject(Error('Vídeo vazio.'));
+   rec.start(500);const inicio=performance.now();
+   intervalo=setInterval(()=>{
+    try{
+     const ms=performance.now()-inicio;
+     if(ms>=12000){clearInterval(intervalo);if(rec.state!=='inactive')rec.stop();return}
+     desenharProduto(canvas,p,foto,Math.min(2,Math.floor(ms/4000)));
+     el('materialEstado').textContent='Gerando vídeo: '+Math.min(99,Math.floor(ms/120))+'%';
+    }catch(e){reject(e)}
+   },100);
+   limite=setTimeout(()=>reject(Error('Tempo de gravação excedido. Mantenha a aba aberta.')),18000);
+  });
+  if(produtoAtual()!==p)throw Error('Seleção alterada. Gere o vídeo novamente.');
+  legendaProduto(p);
+  const url=URL.createObjectURL(blob);
+  downloadMaterial(url,'radar-produto-'+p.id+(blob.type.includes('mp4')?'.mp4':'.webm'));
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  el('materialEstado').textContent='Vídeo gerado. Confira o arquivo antes de publicar.';
+ }finally{
+  clearInterval(intervalo);clearTimeout(limite);
+  if(rec&&rec.state!=='inactive')rec.stop();
+  stream?.getTracks().forEach(t=>t.stop());foto?.close();
+  gerandoVideo=false;el('produtoMaterial').disabled=false;el('fotoMaterial').disabled=false;
+  const status=el('materialEstado').textContent;atualizarMaterial();
+  if(status==='Vídeo gerado. Confira o arquivo antes de publicar.')el('materialEstado').textContent=status;
+ }
+}
+el('produtoMaterial').onchange=()=>{limparFoto();atualizarMaterial()};
+el('fotoMaterial').onchange=async()=>{
+ const arquivo=el('fotoMaterial').files?.[0];if(fotoMaterial)fotoMaterial.close();fotoMaterial=null;const versao=++versaoFoto;
+ if(!arquivo)return;
+ try{
+  if(!['image/jpeg','image/png','image/webp'].includes(arquivo.type)||arquivo.size>8*1024*1024)throw Error('Use uma foto JPG, PNG ou WebP de até 8 MB.');
+  const foto=await createImageBitmap(arquivo);
+  if(versao!==versaoFoto){foto.close();return}
+  if(!foto.width||!foto.height||foto.width*foto.height>24000000){foto.close();throw Error('Imagem muito grande. Use uma foto menor.')}
+  fotoMaterial=foto;el('materialEstado').textContent='Foto local carregada. Use somente se tiver autorização.';
+ }catch(e){if(versao===versaoFoto){el('fotoMaterial').value='';el('materialEstado').textContent=e.message}}
+};
+
 function renderDesempenho(data){
  const d=data.desempenho;if(!d)return;
  el('semanaAcessos').textContent=d.semana+' acesso(s)';
@@ -78,6 +229,7 @@ function renderDesempenho(data){
  el('origensRecentes').replaceChildren(...d.porOrigem.map(x=>elemento('p',x.canal+' · '+x.acao+' — '+x.semana+' acesso(s)','muted')));
 }
 function render(data){
+ renderMateriais(data.materiais??[]);
  renderDesempenho(data);
  const p=data.cliquesProduto;
  el('totalProdutos').textContent=p?p.total+' clique(s)':'—';
@@ -113,5 +265,5 @@ el('atualizar').onclick=async()=>{el('atualizar').disabled=true;el('aviso').text
  if(!r.ok)throw Error([401,429].includes(r.status)?await r.text():'Painel indisponível.');
  render(await r.json());el('aviso').textContent='Atualizado.';
 }catch(e){el('dados').hidden=true;el('aviso').textContent=e.message}finally{el('atualizar').disabled=false}};
-el('chave').oninput=()=>{sessaoMfa='';el('codigoMfa').value='';el('dados').hidden=true;el('lista').replaceChildren()};
+el('chave').oninput=()=>{sessaoMfa='';el('codigoMfa').value='';el('dados').hidden=true;el('lista').replaceChildren();renderMateriais([])};
 </script></body></html>

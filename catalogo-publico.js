@@ -47,7 +47,7 @@ export function catalogo(sql,agora=Date.now()){
       const destino=linkPermitido(x.link);
       if(!destino||typeof x.titulo!=='string'||!x.titulo.trim()||x.titulo.length>240)return [];
       const [grupo,categoriaNome]=categoria(x.titulo);
-      return [{id:x.id,titulo:x.titulo,...destino,publicado:x.atualizado,grupo,categoria:categoriaNome,...detalhesPublicos(x)}];
+      return [{id:x.id,titulo:x.titulo,...destino,publicado:x.atualizado,validade:x.validade??(x.atualizado+DIA),grupo,categoria:categoriaNome,...detalhesPublicos(x)}];
     });
 }
 export function filtrosCatalogo(params){
