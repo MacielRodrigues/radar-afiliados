@@ -80,6 +80,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <h3 id="tituloEditor">Nova oferta</h3>
 <label>Chamada<input name="chamada" maxlength="80" value="🔥 OFERTA IMPERDÍVEL!" required></label>
 <label>Produto<input name="titulo" maxlength="160" required></label>
+<label>ID do Mercado Livre (opcional, MLB...)<input name="produtoId" maxlength="23"></label>
 <label>Preço anterior (opcional)<input name="anterior" maxlength="50" placeholder="De R$ 54,90"></label>
 <label>Preço atual e condição<input name="preco" maxlength="50" placeholder="Por R$ 32,99 no Pix" required></label>
 <label>Desconto confirmado (opcional)<input name="desconto" maxlength="50"></label>
@@ -106,13 +107,14 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <form id="agenda">
 <label>Oferta e preço<input name="titulo" maxlength="240" required></label>
 <label>Link de afiliado HTTPS<input name="link" type="url" required></label>
+<label>ID do Mercado Livre (opcional, MLB...)<input name="produtoId" maxlength="23"></label>
 <label>Data e hora local<input name="horario" type="datetime-local" required></label>
 <button id="salvar" disabled>Agendar</button>
 </form>
 <p id="aviso" role="alert"></p>
 <details id="detalhesLote" class="card" style="border:1px solid #475569;padding:14px">
 <summary>Agendar várias ofertas</summary>
-<p>Use links gerados no portal de afiliados. Insira uma oferta por linha: título | link oficial.</p>
+<p>Use links gerados no portal de afiliados. Insira uma oferta por linha: título | link oficial | ID MLB (opcional).</p>
 <form id="lote">
 <label>Ofertas<textarea id="itensLote" rows="5" placeholder="Nome do produto | https://meli.la/..." required maxlength="35000"></textarea></label>
 <label>Início da divulgação<input id="inicioLote" type="datetime-local" required></label>
@@ -228,6 +230,7 @@ async function consultar(evento, acao=null){
       const detalhe = document.createElement('div');
       detalhe.textContent = o.titulo+'\n'+o.estado+' · '+o.tentativas+' tentativa(s)\nAgenda '+new Date(o.horario).toLocaleString('pt-BR')+
         '\nAtualização '+new Date(o.atualizado).toLocaleString('pt-BR')+' '+(o.erro||'')+
+        (o.produto_id ? '\nID '+o.produto_id : '')+
         (o.validade ? '\nValidade '+new Date(o.validade).toLocaleString('pt-BR') : '')+
         (o.estado==='agendada' ? '\nModo do cadastro: '+(o.real_envio?'real':'simulação') : '');
       linha.append(detalhe);
@@ -301,9 +304,9 @@ el('analisarOfertas').onclick=async()=>{
   if(!r.ok)throw Error(await r.text()||'Não foi possível analisar.');
   const d=await r.json();if(geracao!==geracaoPreparo)return;
   previaPreparo=d;
-  const nomes={titulo_invalido:'título inválido',link_invalido:'link inválido',link_duplicado:'link duplicado',identidade_invalida:'ID inválido',produto_duplicado_no_lote:'produto duplicado no lote',metricas_incompletas:'métricas incompletas',dados_invalidos:'dados inválidos',vencido_ou_desatualizado:'dados vencidos',indisponivel:'indisponível',criterios_minimos:'fora dos critérios'};
+  const nomes={titulo_invalido:'título inválido',link_invalido:'link inválido',link_duplicado:'link duplicado',identidade_invalida:'ID inválido',produto_duplicado_no_lote:'produto duplicado no lote',produto_ja_cadastrado:'produto já cadastrado',metricas_incompletas:'métricas incompletas',dados_invalidos:'dados inválidos',vencido_ou_desatualizado:'dados vencidos',indisponivel:'indisponível',criterios_minimos:'fora dos critérios'};
   el('resultadoPreparo').textContent=d.sugeridos.length+' sugerida(s) de '+d.recebidos+' recebida(s). '+d.classificados+' classificada(s), '+d.revisaoManual+' sem métricas.\n'+Object.entries(d.rejeitados).map(([k,v])=>(nomes[k]||k)+': '+v).join(' · ')+'\n'+(d.agendamento?'Início sugerido: '+new Date(d.agendamento.inicio).toLocaleString('pt-BR'):'Nenhuma vaga ou oferta adequada na janela.')+'\n'+d.aviso;
-  el('sugestoesPreparo').replaceChildren(...d.sugeridos.map(x=>{const p=document.createElement('p');p.textContent=x.titulo+' — '+(x.pontuacao===null?'revisão manual obrigatória':'pontuação '+x.pontuacao+' · desconto informado '+x.desconto+'%');return p;}));
+  el('sugestoesPreparo').replaceChildren(...d.sugeridos.map(x=>{const p=document.createElement('p');p.textContent=x.titulo+' — '+(x.pontuacao===null?'revisão manual obrigatória':'pontuação '+x.pontuacao+' · desconto informado '+x.desconto+'% · comissão estimada por venda '+x.comissaoEstimada.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));return p;}));
   el('usarSugestoes').hidden=!d.sugeridos.length;
  }catch(e){if(geracao===geracaoPreparo)el('resultadoPreparo').textContent=e.message;}
  finally{ocupado=false;el('analisarOfertas').disabled=false;el('salvar').disabled=modoAtual===null;el('salvarLote').disabled=modoAtual===null;}
@@ -312,7 +315,7 @@ el('usarSugestoes').onclick=()=>{
  const d=previaPreparo;if(!d?.agendamento||ocupado||modoAtual===null)return;
  if(el('itensLote').value.trim()&&!confirm('Substituir o rascunho do lote existente?'))return;
  if(!confirm('Confirme que revisará preço, estoque e links antes de agendar. Nenhuma publicação será feita agora.'))return;
- el('itensLote').value=d.sugeridos.map(x=>x.titulo+' | '+x.link).join('\n');
+ el('itensLote').value=d.sugeridos.map(x=>x.titulo+' | '+x.link+(x.id?' | '+x.id:'')).join('\n');
  el('inicioLote').value=dataLocal(d.agendamento.inicio);el('validadeLote').value=dataLocal(d.agendamento.validade);
  el('intervaloLote').value=d.agendamento.intervalo;el('detalhesLote').open=true;el('itensLote').focus();
 };
@@ -322,11 +325,11 @@ el('lote').onsubmit = evento=>{
   try {
     const itens = el('itensLote').value.split(/\r?\n/).filter(l=>l.trim()).map(l=>{
       const partes=l.split('|');
-      if(partes.length!==2 || !partes[0].trim() || !partes[1].trim()) throw Error('Use título | link em cada linha.');
-      return {titulo:partes[0].trim(),link:partes[1].trim()};
+      if(![2,3].includes(partes.length) || partes.some(p=>!p.trim())) throw Error('Use título | link | ID MLB (opcional) em cada linha.');
+      return {titulo:partes[0].trim(),link:partes[1].trim(),...(partes.length===3?{produtoId:partes[2].trim()}:{})};
     });
     if(itens.length<1 || itens.length>20) throw Error('Informe de 1 a 20 ofertas.');
-    if(!confirm('Agendar '+itens.length+' oferta(s)? Links duplicados serão ignorados.')) return;
+    if(!confirm('Agendar '+itens.length+' oferta(s)? Links e IDs já cadastrados serão ignorados.')) return;
     consultar(null,{acao:'lote',itens,horario:new Date(el('inicioLote').value).toISOString(),validade:new Date(el('validadeLote').value).toISOString(),intervalo:Number(el('intervaloLote').value)});
   } catch(e) { el('aviso').textContent=e.message; }
 };
@@ -365,7 +368,7 @@ function renderRascunhos(){
   const a=document.createElement('article'),label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.name='rascunhoSelecionado';cb.value=d.id;cb.style='width:auto;display:inline;margin-right:8px';cb.disabled=!d.conferida||!d.foto||!d.horario||!d.validade;
   label.append(cb,document.createTextNode('Selecionar para agendar'));a.append(label,previaR(d));
   const info=document.createElement('p');info.textContent=(d.conferida?'Foto conferida':'Revisão da foto pendente')+' · '+(d.horario?new Date(d.horario).toLocaleString('pt-BR'):'Horário pendente');a.append(info);
-  const edit=document.createElement('button');edit.type='button';edit.textContent='Editar';edit.onclick=()=>{limparEditorR();editandoRascunho={id:d.id,revisao:d.revisao};el('tituloEditor').textContent='Editar oferta';for(const n of ['chamada','titulo','preco','anterior','desconto','detalhes','link','foto','horario','validade'])formR.elements[n].value=['horario','validade'].includes(n)&&d[n]?dataLocal(Date.parse(d[n])):d[n]||'';formR.elements.conferida.checked=d.conferida;atualizarPreviaR();formR.scrollIntoView({behavior:'smooth'});};a.append(edit);
+  const edit=document.createElement('button');edit.type='button';edit.textContent='Editar';edit.onclick=()=>{limparEditorR();editandoRascunho={id:d.id,revisao:d.revisao};el('tituloEditor').textContent='Editar oferta';for(const n of ['chamada','titulo','produtoId','preco','anterior','desconto','detalhes','link','foto','horario','validade'])formR.elements[n].value=['horario','validade'].includes(n)&&d[n]?dataLocal(Date.parse(d[n])):d[n]||'';formR.elements.conferida.checked=d.conferida;atualizarPreviaR();formR.scrollIntoView({behavior:'smooth'});};a.append(edit);
   const del=document.createElement('button');del.type='button';del.textContent='Excluir rascunho';del.style='margin-top:8px;background:#475569';del.onclick=()=>{if(confirm('Excluir somente este rascunho?'))chamarRascunhos({acao:'excluir',id:d.id,revisao:d.revisao});};a.append(del);
   cb.onchange=()=>{el('aprovarRascunhos').disabled=ocupadoRascunhos||!el('listaRascunhos').querySelector('input:checked');};return a;
  }));

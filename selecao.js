@@ -1,6 +1,7 @@
 // Seleção independente de plataforma, sem rede e sem publicar.
 const MAX_IDADE = 60*60*1000;
-const pesos = {desconto:0.35, popularidade:0.25, avaliacao:0.15, comissao:0.25};
+const pesos = {desconto:25, popularidade:20, avaliacao:15, taxaComissao:15, valorComissao:25};
+const arredondar=n=>Math.round(n*100)/100;
 const numero = (n,min,max)=>typeof n==='number' && Number.isFinite(n) && n>=min && n<=max;
 const idValido = x=>typeof x==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(x);
 const descontos = (preco,original)=>Math.max(0,Math.min(100,(original-preco)/original*100));
@@ -10,6 +11,15 @@ export function selecionarOfertas(itens,{agora=Date.now(),limit=10,jaPublicados=
       !Array.isArray(jaPublicados) || jaPublicados.length>1000) throw new Error('Entrada inválida');
   const rejeitados={}, aprovados=new Map(), bloqueados=new Set(jaPublicados);
   const rejeitar=motivo=>{rejeitados[motivo]=(rejeitados[motivo]||0)+1;};
+  // Uma observação recente de indisponibilidade ou dados inválidos invalida a anterior,
+  // em vez de deixar um preço antigo mais atrativo voltar à seleção.
+  const maisRecentes=new Map();
+  for(const item of itens){
+    if(!item||!['shopee','mercadolivre'].includes(item.provedor)||!idValido(item.id)||!numero(item.verificadoEm,agora-MAX_IDADE,agora))continue;
+    const chave=item.provedor+':'+item.id;
+    const anterior=maisRecentes.get(chave);
+    if(!anterior||item.verificadoEm>anterior.verificadoEm||(item.verificadoEm===anterior.verificadoEm&&item.disponivel!==true))maisRecentes.set(chave,item);
+  }
   for(const item of itens) {
     if(!item || !['shopee','mercadolivre'].includes(item.provedor) || !idValido(item.id) ||
         typeof item.titulo!=='string' || !item.titulo.trim() || item.titulo.length>240 ||
@@ -17,6 +27,8 @@ export function selecionarOfertas(itens,{agora=Date.now(),limit=10,jaPublicados=
         !numero(item.comissao,0,100) || !numero(item.avaliacao,0,5) ||
         !numero(item.vendidos,0,1e9)) {rejeitar('dados_invalidos');continue;}
     const chave=item.provedor+':'+item.id;
+    if(maisRecentes.has(chave)&&item.verificadoEm<maisRecentes.get(chave).verificadoEm&&numero(item.verificadoEm,agora-MAX_IDADE,agora)){rejeitar('duplicado');continue;}
+    if(maisRecentes.get(chave)?.disponivel!==true&&maisRecentes.get(chave)?.verificadoEm===item.verificadoEm&&item.disponivel===true){rejeitar('duplicado');continue;}
     if(bloqueados.has(chave)) {rejeitar('ja_publicado');continue;}
     if(!numero(item.verificadoEm,agora-MAX_IDADE,agora) || !numero(item.validade,agora+1,agora+7*86400000)) {
       rejeitar('vencido_ou_desatualizado');continue;
@@ -26,12 +38,21 @@ export function selecionarOfertas(itens,{agora=Date.now(),limit=10,jaPublicados=
     if(desconto<10-1e-8 || item.comissao<=0 || item.avaliacao<4 || item.vendidos<20){
       rejeitar('criterios_minimos');continue;
     }
-    const score=100*(pesos.desconto*Math.min(desconto/50,1)+pesos.popularidade*Math.min(Math.log10(item.vendidos+1)/4,1)+
-      pesos.avaliacao*(item.avaliacao/5)+pesos.comissao*Math.min(item.comissao/20,1));
+    // Valor bruto indicativo por venda, não receita prevista nem comissão confirmada.
+    const valorComissao=item.preco*item.comissao/100;
+    const componentes={
+      desconto:pesos.desconto*Math.min(desconto/50,1),
+      popularidade:pesos.popularidade*Math.min(Math.log10(item.vendidos+1)/4,1),
+      avaliacao:pesos.avaliacao*(item.avaliacao/5),
+      taxaComissao:pesos.taxaComissao*Math.min(item.comissao/20,1),
+      valorComissao:pesos.valorComissao*Math.min(Math.log1p(valorComissao)/Math.log1p(40),1)
+    };
+    const score=Object.values(componentes).reduce((n,x)=>n+x,0);
     // Nenhum link de afiliado é criado ou presumido nesta etapa.
     const candidato={chave,provedor:item.provedor,id:item.id,titulo:item.titulo.trim(),preco:item.preco,
       desconto:Math.round(desconto*100)/100,comissao:item.comissao,avaliacao:item.avaliacao,vendidos:item.vendidos,
-      validade:item.validade,verificadoEm:item.verificadoEm,pontuacao:Math.round(score*100)/100,
+      validade:item.validade,verificadoEm:item.verificadoEm,pontuacao:arredondar(score),
+      comissaoEstimada:arredondar(valorComissao),componentes:Object.fromEntries(Object.entries(componentes).map(([k,v])=>[k,arredondar(v)])),
       estado:'aguarda_link_validado'};
     const anterior=aprovados.get(chave);
     if(anterior){

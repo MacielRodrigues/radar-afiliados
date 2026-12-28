@@ -12,7 +12,7 @@ import {rotaTikTok} from "./tiktok.js";
 import {protegerAdmin, lerJsonLimitado, respostaEntrada, linkOfertaPermitido, reforcarResposta} from "./seguranca.js";
 import {conferirSessao, emitirSessao} from "./mfa.js";
 import {paginaPrivacidade, paginaConfiguracaoMfa} from "./privacidade.js";
-import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
+import {prepararReposicao, existeLinkEquivalente, produtoIdML, existeProduto, rascunhoComProduto} from "./preparacao.js";
 import {Operacao, registrarCiclo} from "./operacao.js";
 import {paginaDivulgacao} from "./pagina-divulgacao.js";
 import {Rascunhos,envioFoto} from "./rascunhos.js";
@@ -20,7 +20,7 @@ import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
 import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
 import {CliquesProduto,scriptCliques} from "./cliques-produto.js";
-const VERSION = "1.5.13-preview";
+const VERSION = "1.5.14-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -97,7 +97,7 @@ function oferta(body) {
   const horario = Date.parse(body.horario);
   if (!titulo || titulo.length > 240 || /[\r\n]/.test(titulo) ||
       !url || !Number.isFinite(horario)) throw Error();
-  return [titulo, url, horario];
+  return [titulo, url, horario, produtoIdML(body.produtoId,url)];
 }
 
 function lote(body, agora) {
@@ -108,7 +108,7 @@ function lote(body, agora) {
       !Number.isInteger(intervalo) || intervalo < 15 || intervalo > 1440 ||
       validade <= inicio+(body.itens.length-1)*intervalo*60000 || validade > agora+7*86400000) throw Error();
   return body.itens.map((item,i)=>{
-    const valores = oferta({titulo:item.titulo,link:item.link,horario:new Date(inicio+i*intervalo*60000).toISOString()});
+    const valores = oferta({titulo:item.titulo,link:item.link,produtoId:item.produtoId,horario:new Date(inicio+i*intervalo*60000).toISOString()});
     if (!linkOfertaPermitido(valores[1],true)) throw Error();
     return [...valores,validade];
   });
@@ -133,6 +133,9 @@ export class Fila {
       this.sql.exec("ALTER TABLE ofertas ADD COLUMN validade INTEGER");
     if (!this.sql.exec("PRAGMA table_info(ofertas)").toArray().some(c=>c.name==='publicacao_json'))
       this.sql.exec("ALTER TABLE ofertas ADD COLUMN publicacao_json TEXT");
+    if (!this.sql.exec("PRAGMA table_info(ofertas)").toArray().some(c=>c.name==='produto_id'))
+      this.sql.exec("ALTER TABLE ofertas ADD COLUMN produto_id TEXT");
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS ofertas_produto_id ON ofertas(produto_id) WHERE produto_id IS NOT NULL");
     this.rascunhos = new Rascunhos(ctx.storage);
     this.cliquesProduto = new CliquesProduto(this.sql);
     this.sql.exec("CREATE INDEX IF NOT EXISTS agenda ON ofertas(estado, horario)");
@@ -335,10 +338,10 @@ export class Fila {
           try { itens = lote(body, agora); }
           catch { return new Response('Confira os links oficiais do Mercado Livre, títulos, datas e intervalo (mínimo 15 minutos).',{status:400}); }
           resultadoLote = {agendadas:0,duplicadas:0};
-          for (const [titulo,link,horario,validade] of itens) {
-            if(existeLinkEquivalente(this.sql,link)){resultadoLote.duplicadas++;continue;}
-            const inserido = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio,validade)
-              VALUES(?,?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`,titulo,link,horario,agora,+publicar,validade).toArray().length;
+          for (const [titulo,link,horario,produtoId,validade] of itens) {
+            if(existeLinkEquivalente(this.sql,link)||existeProduto(this.sql,produtoId)||rascunhoComProduto(this.sql,produtoId)){resultadoLote.duplicadas++;continue;}
+            const inserido = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio,validade,produto_id)
+              VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`,titulo,link,horario,agora,+publicar,validade,produtoId).toArray().length;
             resultadoLote[inserido?'agendadas':'duplicadas']++;
           }
         } else if (body.acao === 'reagendar') {
@@ -353,10 +356,10 @@ export class Fila {
           let valores;
           try { valores = oferta(body); }
           catch { return new Response('Confira título, link oficial de produto/afiliado e data.',{status:400}); }
-          if(existeLinkEquivalente(this.sql,valores[1]))return new Response('Link já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
-          const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,atualizado,real_envio)
-            VALUES(?,?,?,?,?) ON CONFLICT(link) DO NOTHING RETURNING id`, ...valores, Date.now(), +publicar);
-          if (!result.toArray().length) return new Response('Link já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
+          if(existeLinkEquivalente(this.sql,valores[1])||existeProduto(this.sql,valores[3])||rascunhoComProduto(this.sql,valores[3]))return new Response('Link ou produto já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
+          const result = this.sql.exec(`INSERT INTO ofertas(titulo,link,horario,produto_id,atualizado,real_envio)
+            VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`, ...valores, Date.now(), +publicar);
+          if (!result.toArray().length) return new Response('Link ou produto já cadastrado. Use o histórico para reagendar se disponível.',{status:409});
         }
       }
     }
@@ -367,7 +370,7 @@ export class Fila {
       reposicao:reposicao(this.sql,Date.now(),ativo(this.env)),
       operacao:this.operacao.status(),
       totais:rows('SELECT estado,count(*) AS total FROM ofertas GROUP BY estado'),
-      ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio,validade FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
+      ofertas:rows('SELECT id,titulo,horario,estado,tentativas,erro,atualizado,real_envio,validade,produto_id FROM ofertas ORDER BY atualizado DESC,id DESC LIMIT 50')
     },{headers:{'Cache-Control':'no-store'}});
   }
 }

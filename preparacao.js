@@ -14,7 +14,23 @@ export function existeLinkEquivalente(sql,link){
  const curto=['meli.la','s.shopee.com.br','shope.ee'].includes(new URL(link).hostname);
  return sql.exec('SELECT id FROM ofertas WHERE link IN (?,?) LIMIT 1',chave,curto?chave+'/':chave).toArray().length>0;
 }
-const idValido=id=>typeof id==='string'&&/^MLB\d{5,20}$/i.test(id);
+// ID informado pelo operador; link curto não permite verificá-lo sem consultar a loja.
+export function produtoIdML(valor,link){
+ if(valor===undefined||valor===null||valor==='')return null;
+ if(typeof valor!=='string'||!/^MLB\d{5,20}$/i.test(valor))throw Error('Identidade inválida');
+ const u=new URL(link),id=valor.toUpperCase();
+ if(u.hostname==='meli.la')return id;
+ if(!['mercadolivre.com.br','www.mercadolivre.com.br','produto.mercadolivre.com.br'].includes(u.hostname))throw Error('Identidade inválida');
+ const extraido=u.pathname.match(/^\/MLB-(\d{5,20})(?:-|\/|$)/i)||u.pathname.match(/\/p\/MLB(\d{5,20})\/?$/i);
+ if(!extraido||'MLB'+extraido[1]!==id)throw Error('Identidade incompatível');
+ return id;
+}
+export function existeProduto(sql,id){
+ return !!id&&sql.exec('SELECT id FROM ofertas WHERE produto_id=? LIMIT 1',id).toArray().length>0;
+}
+export function rascunhoComProduto(sql,id,excluir=null){
+ return !!id&&sql.exec('SELECT id FROM rascunhos_oferta WHERE produto_id=? AND (? IS NULL OR id<>?) LIMIT 1',id,excluir,excluir).toArray().length>0;
+}
 const tituloValido=t=>typeof t==='string'&&t.trim()&&t.trim().length<=240&&!/[\r\n|]/.test(t);
 const campos=['preco','precoOriginal','comissao','avaliacao','vendidos','disponivel','verificadoEm'];
 export function prepararReposicao(sql,body,agora=Date.now(),ativo=false){
@@ -31,8 +47,8 @@ export function prepararReposicao(sql,body,agora=Date.now(),ativo=false){
   if(vistos.has(chave)||existeLinkEquivalente(sql,link)){rejeitar('link_duplicado');continue;}
   let id=null;
   if(item.id!==undefined&&item.id!==null&&item.id!==''){
-   if(!idValido(item.id)){rejeitar('identidade_invalida');continue;}
-   id=item.id.toUpperCase();
+   try{id=produtoIdML(item.id,link);}catch{rejeitar('identidade_invalida');continue;}
+   if(existeProduto(sql,id)||rascunhoComProduto(sql,id)){rejeitar('produto_ja_cadastrado');continue;}
    if(ids.has(id)){rejeitar('produto_duplicado_no_lote');continue;}
   }
   const titulo=item.titulo.trim();
@@ -44,7 +60,7 @@ export function prepararReposicao(sql,body,agora=Date.now(),ativo=false){
        verificadoEm:item.verificadoEm,validade:body.validade}],{agora,limit:1});
    const s=r.selecionados[0];
    if(!s){rejeitar(Object.keys(r.rejeitados)[0]||'criterios_minimos');continue;}
-   dados.push({titulo,link,id,pontuacao:s.pontuacao,desconto:s.desconto,estado:'classificado_com_dados_informados'});
+   dados.push({titulo,link,id,pontuacao:s.pontuacao,desconto:s.desconto,comissaoEstimada:s.comissaoEstimada,componentes:s.componentes,estado:'classificado_com_dados_informados'});
   }else{
    manuais.push({titulo,link,id,pontuacao:null,estado:'revisao_manual_necessaria'});
   }
@@ -71,5 +87,5 @@ export function prepararReposicao(sql,body,agora=Date.now(),ativo=false){
  return {modo:'previa',publicacao:false,recebidos:body.itens.length,classificados:dados.length,revisaoManual:manuais.length,
   rejeitados,limiteSugerido:limite,sugeridos:candidatos.slice(0,quantidade),
   agendamento:inicio===null?null:{inicio,intervalo:INTERVALO,validade:body.validade},
-  aviso:'Links e métricas informados pelo operador. Não confirmamos destino, comissão, preço ou estoque; revise antes de agendar.'};
+  aviso:'Links e métricas informados pelo operador. Comissão estimada é preço × taxa, não previsão de vendas. Não confirmamos destino, comissão, preço ou estoque; revise antes de agendar.'};
 }
