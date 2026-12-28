@@ -2,7 +2,7 @@
 // Apenas dados fictícios, pois o nível gratuito pode usar entradas para melhoria do produto.
 export const MODELO_GEMINI='gemini-3.1-flash-lite';
 const ORIGEM='https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev';
-const chaveValida=e=>typeof e.RADAR_GEMINI_API_KEY==='string'&&/^[A-Za-z0-9_-]{30,512}$/.test(e.RADAR_GEMINI_API_KEY);
+const chaveValida=e=>typeof e.RADAR_GEMINI_API_KEY==='string'&&/^(?:AQ\.[A-Za-z0-9_-]{20,512}|[A-Za-z0-9_-]{30,512})$/.test(e.RADAR_GEMINI_API_KEY);
 export function statusGemini(e,agora=Date.now()){
  if(e.PUBLICAR!=='false'||e.RADAR_IA_PREVIEW_ORIGIN!==ORIGEM||e.RADAR_IA_GEMINI_TESTE!=='true')return 'desativado';
  if(e.RADAR_IA_GEMINI_PLANO_FREE!=='true'||!(Date.parse(e.RADAR_IA_GEMINI_FREE_ATE)>agora))return 'plano_nao_confirmado';

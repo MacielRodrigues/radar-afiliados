@@ -5,7 +5,7 @@ import {statusGemini,chamadaGemini,MODELO_GEMINI} from './gemini.mjs';
 import {CampanhaAI} from './campanha-ai.mjs';
 const origem='https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev';
 const agora=Date.now(),escolha='{"id":"DEMO_A","angulo":"economia"}';
-const env=()=>({PUBLICAR:'false',RADAR_IA_PREVIEW_ORIGIN:origem,RADAR_IA_CAMPANHA_TESTE:'true',RADAR_IA_GEMINI_TESTE:'true',RADAR_IA_GEMINI_PLANO_FREE:'true',RADAR_IA_GEMINI_FREE_ATE:new Date(Date.now()+60000).toISOString(),RADAR_GEMINI_API_KEY:'FAKEtesttesttesttesttesttesttesttesttest'});
+const env=()=>({PUBLICAR:'false',RADAR_IA_PREVIEW_ORIGIN:origem,RADAR_IA_CAMPANHA_TESTE:'true',RADAR_IA_GEMINI_TESTE:'true',RADAR_IA_GEMINI_PLANO_FREE:'true',RADAR_IA_GEMINI_FREE_ATE:new Date(Date.now()+60000).toISOString(),RADAR_GEMINI_API_KEY:'AQ.TESTEtesttesttesttesttesttesttesttesttest'});
 const sql=()=>{const db=new DatabaseSync(':memory:');return {exec(q,...a){const rows=db.prepare(q).all(...a);return {toArray:()=>rows};}};};
 const ok=()=>Response.json({modelVersion:MODELO_GEMINI,candidates:[{finishReason:'STOP',content:{parts:[{text:escolha}]}}]});
 test('Gemini blocked without preview, key, verified current Free project and explicit activation',async()=>{
@@ -38,4 +38,10 @@ test('real adapter path falls back to fourth provider and preserves 24h quota',a
 test('billing refusal stops the fallback chain before Gemini',async()=>{
  let n=0;const e=env();e.RADAR_IA_OPENROUTER_TESTE='true';e.RADAR_OPENROUTER_API_KEY='sk-or-v1-FAKEfakefakefake1234';
  const d=await(await new CampanhaAI(sql(),e).executar('real',agora,async()=>{n++;return new Response(null,{status:402});})).json();assert.equal(d.estado,'indisponivel');assert.equal(n,1);assert.equal(d.tentativas.length,2);
+});
+
+test('authorization key with dot is accepted, malformed keys remain blocked',()=>{
+ const e=env();assert.equal(statusGemini(e),'disponivel');
+ for(const key of ['AQ.bad','AQ.test.testtesttesttesttesttesttest','AQ.abc\nxxxxxxxxxxxxxxxxxxxxxxxxxxx']){
+ e.RADAR_GEMINI_API_KEY=key;assert.equal(statusGemini(e),'credencial_pendente');}
 });
