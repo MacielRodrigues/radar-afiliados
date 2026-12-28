@@ -21,7 +21,7 @@ assert.equal(get('nao-existe','2026-12-27T10:03:00Z').status,404);
 get('whatsapp-status','2026-12-18T10:00:00Z');
 const p=d.painel(now),s=p.desempenho;
 assert.equal(p.cliques,55);assert.equal(p.conviteCatalogo,1);
-assert.equal(p.campanhas.length,8);assert.equal(p.campanhas.find(x=>x.id==='instagram-bio').cliques,52);
+assert.equal(p.campanhas.length,10);assert.equal(p.campanhas.find(x=>x.id==='instagram-bio').cliques,52);
 assert.equal(s.semana,4);assert.equal(s.semanaAnterior,1);
 assert.equal(s.coberturaAtual,true);assert.equal(s.coberturaAnterior,true);
 assert.equal(s.dias.find(x=>x.dia==='2026-12-26').total,1);

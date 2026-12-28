@@ -17,7 +17,7 @@ const mock=async(url,opts)=>{
 assert.equal((await worker.fetch(req('/api/divulgacao','GET','errado'),env)).status,401);
 assert.equal((await worker.fetch(req('/api/divulgacao','POST'),env)).status,405);
 const inicial=await (await worker.fetch(req('/api/divulgacao'),env)).json();
-assert.equal(inicial.campanhas.length,8);assert.equal(inicial.automatico,false);
+assert.equal(inicial.campanhas.length,10);assert.equal(inicial.automatico,false);
 assert.equal((await fila.divulgacao.executar(mock)).chamadas,0);
 for(const method of ['GET','GET','HEAD']){
  const r=await worker.fetch(req('/r/instagram-bio',method),env);

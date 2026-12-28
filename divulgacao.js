@@ -12,7 +12,9 @@ const campanhas=[
   {id:'facebook-proprio',canal:'Facebook',publico:'Seguidores de página própria ou grupos que permitam divulgação',chamada:'🔔 Conheça o Radar Ofertas Brasil no Telegram e acompanhe as ofertas quando quiser.',acao:'Página própria ou parceria autorizada'},
   {id:'catalogo-whatsapp',canal:'WhatsApp',publico:'Contatos que escolheram acompanhar ofertas',chamada:'Confira o catálogo atualizado do Radar Ofertas Brasil, sem precisar instalar nada.',acao:'Status próprio · catálogo',destino:'/ofertas'},
   {id:'catalogo-instagram',canal:'Instagram',publico:'Seguidores interessados em compras e economia',chamada:'Veja os produtos publicados recentemente no nosso catálogo Radar Ofertas Brasil.',acao:'Bio e stories próprios · catálogo',destino:'/ofertas'},
-  {id:'catalogo-site',canal:'Site',publico:'Leitores de páginas próprias',chamada:'Confira as ofertas recentes do Radar Ofertas Brasil e visite as lojas pelos links oficiais.',acao:'Página própria · catálogo',destino:'/ofertas'}
+  {id:'catalogo-site',canal:'Site',publico:'Leitores de páginas próprias',chamada:'Confira as ofertas recentes do Radar Ofertas Brasil e visite as lojas pelos links oficiais.',acao:'Página própria · catálogo',destino:'/ofertas'},
+  {id:'catalogo-tiktok',canal:'TikTok',publico:'Pessoas interessadas em ofertas que acompanham o perfil próprio',chamada:'Quer descobrir ofertas sem perder tempo? Confira o catálogo do Radar Ofertas Brasil. Visite as lojas pelos links oficiais.',acao:'Perfil e vídeos próprios · catálogo',destino:'/ofertas'},
+  {id:'catalogo-facebook',canal:'Facebook',publico:'Seguidores da página própria ou comunidades que permitem a divulgação',chamada:'Encontre ofertas recentes e confira os preços nas lojas no catálogo do Radar Ofertas Brasil.',acao:'Página própria ou parceria autorizada · catálogo',destino:'/ofertas'}
 ];
 const origemCatalogo={id:'catalogo-telegram',canal:'Site',acao:'Convite dentro do catálogo',destino:CANAL,interno:true};
 const origens=[...campanhas,origemCatalogo];
