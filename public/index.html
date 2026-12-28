@@ -50,6 +50,7 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <button type="button" id="campStatus">Consultar cotas dos provedores</button>
 <button type="button" id="campSim">Simular troca e campanha</button>
 <button type="button" id="campSimGroq">Simular três provedores</button>
+<button type="button" id="campSimGemini">Simular quatro provedores</button>
 <button type="button" id="campReal" disabled>Teste real com produtos fictícios</button>
 <p id="campResultado" role="status" style="white-space:pre-wrap"></p></details>
 <section id="operacao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Funcionamento automático</h3><p id="operacaoEstado" role="status"></p><p id="operacaoHorarios"></p><p id="operacaoResultados"></p><small>O ciclo verifica a fila a cada 15 minutos. Um ciclo concluído não garante postagem ou venda. Atualize o histórico para consultar novamente.</small></section>
@@ -407,7 +408,7 @@ let campOcupado=false;
 async function verificarCampanha(modo){
  if(campOcupado)return;
  if(modo==='real'&&!confirm('Testar IA com produtos fictícios, usando apenas os provedores gratuitos liberados? Não publica.'))return;
- campOcupado=true;for(const id of ['campStatus','campSim','campSimGroq','campReal'])el(id).disabled=true;
+ campOcupado=true;for(const id of ['campStatus','campSim','campSimGroq','campSimGemini','campReal'])el(id).disabled=true;
  el('campResultado').textContent='Consultando…';
  try{
   const r=await chamarAdmin('/api/ia/campanha/teste',{method:modo?'POST':'GET',headers:{'Content-Type':'application/json'},body:modo?JSON.stringify({modo,confirmar:true}):undefined});
@@ -421,11 +422,12 @@ async function verificarCampanha(modo){
    el('campResultado').textContent=[(d.modo!=='real'?'SIMULAÇÃO — sem IA real':'TESTE REAL — dados fictícios'),...d.tentativas.map(p=>p.provedor+': '+(rotulos[p.estado]||p.estado)),d.dados.recebidos+' exemplos · '+d.dados.candidatos.length+' elegíveis',d.anuncio?d.anuncio.rotulo+'\n'+d.anuncio.legenda:'Nenhum anúncio gerado.','Nenhuma publicação.'].join('\n');
   }
  }catch(e){el('campResultado').textContent=e.message;}
- finally{campOcupado=false;el('campStatus').disabled=false;el('campSim').disabled=false;el('campSimGroq').disabled=false;}
+ finally{campOcupado=false;el('campStatus').disabled=false;el('campSim').disabled=false;el('campSimGroq').disabled=false;el('campSimGemini').disabled=false;}
 }
 el('campStatus').onclick=()=>verificarCampanha();
 el('campSim').onclick=()=>verificarCampanha('simulado');
 el('campSimGroq').onclick=()=>verificarCampanha('simulado_groq');
+el('campSimGemini').onclick=()=>verificarCampanha('simulado_gemini');
 el('campReal').onclick=()=>verificarCampanha('real');
 el('chave').addEventListener('input',()=>{el('campReal').disabled=true;el('campResultado').textContent='';});
 

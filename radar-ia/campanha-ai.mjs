@@ -3,9 +3,10 @@ import {selecionarOfertas} from '../selecao.js';
 import {MODELO_CF,origemCloudflare} from './cloudflare-ai.mjs';
 import {MODELO as MODELO_OR,origemPermitida} from './openrouter.mjs';
 import {statusGroq,chamadaGroq} from './groq.mjs';
+import {statusGemini,chamadaGemini} from './gemini.mjs';
 const PREVIEW='https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev';
 const DIA=86400000;
-const TABELAS={cloudflare:'radar_ia_teste_cloudflare',openrouter:'radar_ia_teste_openrouter',groq:'radar_ia_teste_groq'};
+const TABELAS={cloudflare:'radar_ia_teste_cloudflare',openrouter:'radar_ia_teste_openrouter',groq:'radar_ia_teste_groq',gemini:'radar_ia_teste_gemini'};
 const ANGULOS=['economia','praticidade','comparacao'];
 const resposta=(obj,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store'}});
 export const origemCampanha=(e,o)=>e.PUBLICAR==='false'&&e.RADAR_IA_CAMPANHA_TESTE==='true'&&e.RADAR_IA_PREVIEW_ORIGIN===PREVIEW&&o===PREVIEW;
@@ -40,7 +41,7 @@ export function prepararAnuncio(escolha){
 export async function orquestrar({provedores,dados,modo}){
  const tentativas=[];
  for(const p of provedores){
-  if(!['cloudflare','openrouter','groq'].includes(p.id)||tentativas.some(t=>t.provedor===p.id))continue;
+  if(!['cloudflare','openrouter','groq','gemini'].includes(p.id)||tentativas.some(t=>t.provedor===p.id))continue;
   const estado=p.disponivel();
   if(estado!=='disponivel'){tentativas.push({provedor:p.id,estado});continue;}
   if(!p.reservar()){tentativas.push({provedor:p.id,estado:'intervalo_minimo'});continue;}
@@ -87,26 +88,27 @@ export class CampanhaAI{
  iniciar(id){const t=TABELAS[id];this.sql.exec('CREATE TABLE IF NOT EXISTS '+t+' (id INTEGER PRIMARY KEY CHECK(id=1), horario INTEGER NOT NULL, estado TEXT NOT NULL)');return t;}
  statusProvedor(id,agora=Date.now()){
   const t=this.iniciar(id),row=this.sql.exec('SELECT horario,estado FROM '+t+' WHERE id=1').toArray()[0];
-  const estado=id==='groq'?statusGroq(this.env,agora):(id==='cloudflare'?cfLivre(this.env):orLivre(this.env))?'disponivel':'configuracao_ou_plano_pendente';
+  const estado=id==='gemini'?statusGemini(this.env,agora):id==='groq'?statusGroq(this.env,agora):(id==='cloudflare'?cfLivre(this.env):orLivre(this.env))?'disponivel':'configuracao_ou_plano_pendente';
   return {provedor:id,estado:estado!=='disponivel'?estado:row&&row.horario>agora-DIA?'intervalo_minimo':'disponivel',ultimaTentativa:row?new Date(row.horario).toISOString():null,ultimoResultado:row?.estado??null,proximaPermitida:row?new Date(row.horario+DIA).toISOString():null};
  }
- status(){return resposta({publicar:false,provedores:['cloudflare','openrouter','groq'].map(id=>this.statusProvedor(id))});}
+ status(){return resposta({publicar:false,provedores:['cloudflare','openrouter','groq','gemini'].map(id=>this.statusProvedor(id))});}
  async executar(modo,agora=Date.now(),transport=fetch){
   if(!origemCampanha(this.env,PREVIEW))return resposta({estado:'desativado'},403);
   const dados=amostra(agora);
-  if(modo==='simulado'||modo==='simulado_groq'){
+  if(['simulado','simulado_groq','simulado_gemini'].includes(modo)){
    const sim=(id,responder)=>({id,disponivel:()=> 'disponivel',reservar:()=>true,responder,finalizar:()=>{}});
    const sucesso=async()=>({estado:'ok',texto:JSON.stringify({id:dados.candidatos[0].id,angulo:'economia'})});
-   const provedores=[sim('cloudflare',async()=>({estado:'limite_provedor'})),sim('openrouter',modo==='simulado_groq'?async()=>({estado:'limite_provedor'}):sucesso)];
-   if(modo==='simulado_groq')provedores.push(sim('groq',sucesso));
+   const provedores=[sim('cloudflare',async()=>({estado:'limite_provedor'})),sim('openrouter',modo!=='simulado'?async()=>({estado:'limite_provedor'}):sucesso)];
+   if(modo!=='simulado')provedores.push(sim('groq',modo==='simulado_gemini'?async()=>({estado:'limite_provedor'}):sucesso));
+   if(modo==='simulado_gemini')provedores.push(sim('gemini',sucesso));
    return resposta(await orquestrar({modo,dados,provedores}));
   }
   if(modo!=='real')return resposta({estado:'modo_invalido'},400);
-  const provedores=['cloudflare','openrouter','groq'].map(id=>{
+  const provedores=['cloudflare','openrouter','groq','gemini'].map(id=>{
    const t=this.iniciar(id);
    return {id,disponivel:()=>this.statusProvedor(id,agora).estado,
     reservar:()=>this.sql.exec("INSERT INTO "+t+" VALUES(1,?,'iniciado') ON CONFLICT(id) DO UPDATE SET horario=excluded.horario,estado='iniciado' WHERE "+t+".horario<=? RETURNING horario",agora,agora-DIA).toArray().length===1,
-    responder:p=>id==='cloudflare'?chamadaCF(this.env,p):id==='openrouter'?chamadaOR(this.env,p,transport):chamadaGroq(this.env,p,transport),
+    responder:p=>id==='cloudflare'?chamadaCF(this.env,p):id==='openrouter'?chamadaOR(this.env,p,transport):id==='groq'?chamadaGroq(this.env,p,transport):chamadaGemini(this.env,p,transport),
     finalizar:estado=>this.sql.exec('UPDATE '+t+' SET estado=? WHERE id=1 AND horario=?',estado,agora)};
   });
   return resposta(await orquestrar({provedores,dados,modo}));

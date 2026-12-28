@@ -43,7 +43,7 @@ test('previous diagnostic reservations block BOTH live providers, remain unchang
  await c.executar('simulado',agora+1);
  const r=await (await c.executar('real',agora+1,async()=>{n++;throw Error();})).json();
  assert.equal(r.estado,'indisponivel');assert.equal(n,2);assert.deepEqual(await c.status().json(),antes);assert.equal(r.anuncio,null);
- assert(r.tentativas.filter(t=>t.provedor!=='groq').every(t=>t.estado==='intervalo_minimo'));assert.equal(r.tentativas.find(t=>t.provedor==='groq').estado,'desativado');
+ assert(r.tentativas.filter(t=>['cloudflare','openrouter'].includes(t.provedor)).every(t=>t.estado==='intervalo_minimo'));assert.equal(r.tentativas.find(t=>t.provedor==='groq').estado,'desativado');
 });
 test('expired free-plan confirmation and missing key block live network',async()=>{
  let n=0;const e=env(()=>{n++;throw Error();});e.RADAR_IA_CF_FREE_ATE='2020-01-01';delete e.RADAR_OPENROUTER_API_KEY;
