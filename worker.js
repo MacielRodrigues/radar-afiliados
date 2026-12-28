@@ -18,7 +18,8 @@ import {paginaDivulgacao} from "./pagina-divulgacao.js";
 import {Rascunhos,envioFoto} from "./rascunhos.js";
 import {TesteOpenRouter, origemPermitida} from "./radar-ia/openrouter.mjs";
 import {TesteCloudflareAI, origemCloudflare} from "./radar-ia/cloudflare-ai.mjs";
-const VERSION = "1.5.1-preview";
+import {CampanhaAI, origemCampanha} from "./radar-ia/campanha-ai.mjs";
+const VERSION = "1.5.2-preview";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -122,6 +123,7 @@ export class Fila {
     this.operacao = new Operacao(this.sql);
     this.testeOpenRouter = new TesteOpenRouter(this.sql,env);
     this.testeCloudflare = new TesteCloudflareAI(this.sql,env);
+    this.campanhaAI = new CampanhaAI(this.sql,env);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS ofertas(
       id INTEGER PRIMARY KEY, titulo TEXT, link TEXT UNIQUE, horario INTEGER,
       estado TEXT DEFAULT 'agendada', tentativas INTEGER DEFAULT 0,
@@ -242,6 +244,11 @@ export class Fila {
 
   async fetch(request) {
     const caminho = new URL(request.url).pathname;
+    if (caminho === '/ia/campanha/teste') {
+      if(request.method==='GET')return this.campanhaAI.status();
+      if(request.method==='POST'){const body=await request.json();return this.campanhaAI.executar(body.modo);}
+      return new Response(null,{status:405});
+    }
     if (caminho === '/ia/cloudflare/teste') {
       if(request.method==='GET')return this.testeCloudflare.status();
       if(request.method==='POST')return this.testeCloudflare.executar();
@@ -387,7 +394,7 @@ async function rotear(request,env) {
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
       return paginaDivulgacao(request.method);
     }
-    const protegidas = new Set(['/api/rascunhos','/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar','/api/ia/openrouter/teste','/api/ia/cloudflare/teste']);
+    const protegidas = new Set(['/api/rascunhos','/api/ofertas','/api/divulgacao','/api/selecao/preview','/api/shopee/fluxo','/api/shopee/status','/api/shopee/teste','/api/shopee/captacao','/api/shopee/link','/api/lote-comercial-status','/api/teste-real-status','/api/teste-telegram','/api/tiktok/status','/api/admin/sessao','/api/reposicao/preparar','/api/ia/openrouter/teste','/api/ia/cloudflare/teste','/api/ia/campanha/teste']);
     const statusPrivado = path==='/api/status' && request.headers.has('Authorization');
     if (protegidas.has(path)||statusPrivado) {
       const negado=await protegerAdmin(request,env,chaveAdmin(env));
@@ -403,6 +410,19 @@ async function rotear(request,env) {
       }
       const mfa=await conferirSessao(request,env,chaveAdmin(env));
       if(mfa)return mfa;
+    }
+    if(path==='/api/ia/campanha/teste'){
+      if(!['GET','POST'].includes(request.method))return new Response(null,{status:405});
+      if(!origemCampanha(env,url.origin))return new Response('Teste desativado neste ambiente.',{status:403});
+      let body;
+      if(request.method==='POST'){
+        try{
+          body=await lerJsonLimitado(request,128);
+          if(body.confirmar!==true||!['simulado','real'].includes(body.modo)||Object.keys(body).length!==2)return new Response('Confirmação e modo explícitos necessários.',{status:400});
+        }catch(e){return respostaEntrada(e);}
+      }
+      try{return await fila(env).fetch(new Request('https://interno/ia/campanha/teste',{method:request.method,body:body?JSON.stringify({modo:body.modo}):undefined}));}
+      catch{return new Response('Teste indisponível.',{status:503});}
     }
     if(path==='/api/ia/openrouter/teste'||path==='/api/ia/cloudflare/teste'){
       if(!['GET','POST'].includes(request.method))return new Response(null,{status:405});

@@ -51,6 +51,7 @@
       "RADAR_IA_OPENROUTER_TESTE": "true",
       "RADAR_IA_PREVIEW_ORIGIN": "https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev",
       "RADAR_IA_CLOUDFLARE_TESTE": "true",
+      "RADAR_IA_CAMPANHA_TESTE": "true",
       "RADAR_IA_CF_PLANO_FREE": "true",
       "RADAR_IA_CF_FREE_ATE": "2026-12-29T00:00:00Z"
     },

@@ -45,6 +45,12 @@ input,textarea{display:block;width:100%;margin:6px 0 16px;padding:12px;backgroun
 <button type="button" id="cfStatus">Consultar Cloudflare AI</button>
 <button type="button" id="cfTeste" disabled style="margin-top:8px">Testar Cloudflare AI</button>
 <p id="cfResultado" role="status"></p></details>
+<details class="card" style="border:1px solid #475569;padding:14px"><summary>IA — seleção e anúncio com fallback (prévia)</summary>
+<p>Exemplos fictícios. Sem link, agendamento ou publicação. A simulação não consome IA.</p>
+<button type="button" id="campStatus">Consultar cotas dos provedores</button>
+<button type="button" id="campSim">Simular troca e campanha</button>
+<button type="button" id="campReal" disabled>Teste real com produtos fictícios</button>
+<p id="campResultado" role="status" style="white-space:pre-wrap"></p></details>
 <section id="operacao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Funcionamento automático</h3><p id="operacaoEstado" role="status"></p><p id="operacaoHorarios"></p><p id="operacaoResultados"></p><small>O ciclo verifica a fila a cada 15 minutos. Um ciclo concluído não garante postagem ou venda. Atualize o histórico para consultar novamente.</small></section>
 <section id="reposicao" hidden style="border:1px solid #64748b;border-radius:12px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">Reposição de ofertas</h3><p id="estoqueStatus" role="status"></p><p id="estoqueDetalhe"></p><button type="button" id="prepararLote">Preparar novo lote</button><small>Meta sugerida: 6 ofertas nas próximas 24 horas. Use somente links oficiais já gerados e revisados.</small>
 <details id="preparacaoInteligente" style="margin-top:14px"><summary>Selecionar e preparar ofertas</summary>
@@ -395,6 +401,31 @@ async function verificarCF(teste=false){
 el('cfStatus').onclick=()=>verificarCF();
 el('cfTeste').onclick=()=>verificarCF(true);
 el('chave').addEventListener('input',()=>{el('cfTeste').disabled=true;el('cfResultado').textContent='';});
+
+let campOcupado=false;
+async function verificarCampanha(modo){
+ if(campOcupado)return;
+ if(modo==='real'&&!confirm('Testar IA com produtos fictícios, usando apenas os provedores gratuitos liberados? Não publica.'))return;
+ campOcupado=true;for(const id of ['campStatus','campSim','campReal'])el(id).disabled=true;
+ el('campResultado').textContent='Consultando…';
+ try{
+  const r=await chamarAdmin('/api/ia/campanha/teste',{method:modo?'POST':'GET',headers:{'Content-Type':'application/json'},body:modo?JSON.stringify({modo,confirmar:true}):undefined});
+  if(!r.ok||!r.headers.get('Content-Type')?.includes('application/json'))throw Error('Teste indisponível. Confira a chave e a prévia.');
+  const d=await r.json();
+  const rotulos={disponivel:'Disponível',intervalo_minimo:'Bloqueado por 24h',configuracao_ou_plano_pendente:'Configuração ou plano pendente',limite_provedor:'Limite do provedor',aprovado:'Aprovado',resposta_invalida:'Resposta inválida',custo_nao_confirmado:'Custo não confirmado',bloqueio_financeiro:'Bloqueio financeiro',falha_provedor:'Falha do provedor',acesso_negado:'Acesso negado',modelo_nao_confirmado:'Modelo não confirmado'};
+  if(!modo){
+   el('campResultado').textContent=d.provedores.map(p=>p.provedor+': '+(rotulos[p.estado]||p.estado)+(p.proximaPermitida?' · Próxima tentativa: '+new Date(p.proximaPermitida).toLocaleString('pt-BR'):'')).join('\n');
+   el('campReal').disabled=!d.provedores.some(p=>p.estado==='disponivel');
+  }else{
+   el('campResultado').textContent=[(d.modo==='simulado'?'SIMULAÇÃO — sem IA real':'TESTE REAL — dados fictícios'),...d.tentativas.map(p=>p.provedor+': '+(rotulos[p.estado]||p.estado)),d.dados.recebidos+' exemplos · '+d.dados.candidatos.length+' elegíveis',d.anuncio?d.anuncio.rotulo+'\n'+d.anuncio.legenda:'Nenhum anúncio gerado.','Nenhuma publicação.'].join('\n');
+  }
+ }catch(e){el('campResultado').textContent=e.message;}
+ finally{campOcupado=false;el('campStatus').disabled=false;el('campSim').disabled=false;}
+}
+el('campStatus').onclick=()=>verificarCampanha();
+el('campSim').onclick=()=>verificarCampanha('simulado');
+el('campReal').onclick=()=>verificarCampanha('real');
+el('chave').addEventListener('input',()=>{el('campReal').disabled=true;el('campResultado').textContent='';});
 
 async function copiar(){
 try{
