@@ -1,7 +1,7 @@
 # Laboratório de narração local (homologação)
 - Motor separado: meSpeak/eSpeak, pacote npm mespeak 2.0.2, travado por integridade no lockfile.
 - Licença GPL-3.0 do motor e adaptador standalone; texto integral em public/voz/LICENSE.txt. O pacote original (inclui fontes JS, vozes e configuração) está em https://registry.npmjs.org/mespeak/-/mespeak-2.0.2.tgz; fonte e projeto em https://github.com/mikolalysenko/mespeak, https://github.com/kripken/speak.js, https://www.masswerk.at/mespeak/ e https://espeak.sourceforge.net/. O adaptador está em build-voz.cjs. Verificar a distribuição das fontes correspondentes e obrigações da licença antes de integrar à produção.
-- Instalar com npm ci --ignore-scripts; npm run build:voz. O Worker estático é montado localmente no build (não é executado pelo Worker Cloudflare).
-- O texto não sai do navegador: Web Worker isolado, síntese de WAV, sem conexão a qualquer provedor. Primeira abertura precisa carregar o motor do mesmo host (cerca de 5,4 MB sem compressão). Voz sintética, não neural.
+- Instalar com npm ci --ignore-scripts; npm run build:voz. O Worker estático é montado localmente e versionado como public/voz/motor.js.gz (não é executado pelo Worker Cloudflare). O servidor entrega bytes gzip com Content-Encoding gzip.
+- O texto não sai do navegador: Web Worker isolado, síntese de WAV, sem conexão a qualquer provedor. Primeira abertura precisa carregar o motor do mesmo host (cerca de 936 KiB comprimidos). Voz sintética, não neural.
 - O botão novo gera o áudio do roteiro atual, depois o botão existente incorpora a faixa no vídeo. Não modifica publicações, pagamentos ou credenciais. Não substituir a voz local de prévia.
 - Teste: node --test teste-voz-offline.mjs. Valida dois roteiros reais gerados com voz pt-BR, limite de duração e isolamento da rota. Android e reprodução do vídeo narrado ainda exigem validação final.

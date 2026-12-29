@@ -107,9 +107,9 @@ export default {
       const u=new URL(request.url);
       if(env.RADAR_TESTE_ISOLADO!=='true'||u.origin==='https://radar-afiliados.rmaciel277.workers.dev'||!env.ASSETS)return new Response(null,{status:404});
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
-      const asset=await env.ASSETS.fetch(new Request(new URL('/voz/motor.js',u),{method:request.method}));
-      if(!asset.ok||!String(asset.headers.get('Content-Type')).includes('javascript'))return new Response(null,{status:503});
-      return new Response(asset.body,{headers:{'Content-Type':'application/javascript; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'"}});
+      const asset=await env.ASSETS.fetch(new Request(new URL('/voz/motor.js.gz',u),{method:request.method}));
+      if(!asset.ok||!asset.headers.get('Content-Type')||/text\/html/i.test(asset.headers.get('Content-Type')))return new Response(null,{status:503});
+      return new Response(asset.body,{encodeBody:'manual',headers:{'Content-Encoding':'gzip','Content-Type':'application/javascript; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'"}});
     }
     const response=await base.fetch(request,ambienteIsolado(env));
     if(request.method==='GET'&&path==='/api/divulgacao'&&response.ok){

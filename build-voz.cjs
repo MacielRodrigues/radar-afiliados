@@ -2,6 +2,7 @@
 // No remote calls while synthesizing, no access to the Radar application.
 const fs=require('node:fs');
 const path=require('node:path');
+const {gzipSync}=require('node:zlib');
 const root=path.dirname(require.resolve('mespeak/package.json'));
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const out=path.join(__dirname,'public','voz');
@@ -38,4 +39,6 @@ self.onmessage=({data})=>{
 };
 `;
 fs.writeFileSync(path.join(out,'motor.js'),bundle);
-console.log('Motor local pt-BR:',Buffer.byteLength(bundle),'bytes');
+const gzip=gzipSync(bundle,{level:9});
+fs.writeFileSync(path.join(out,'motor.js.gz'),gzip);
+console.log('Motor local pt-BR:',Buffer.byteLength(bundle),'bytes; comprimido:',gzip.length,'bytes');

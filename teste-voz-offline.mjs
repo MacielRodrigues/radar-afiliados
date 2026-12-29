@@ -2,8 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import worker from './worker-isolado.js';
-const engine=fs.readFileSync(new URL('./public/voz/motor.js',import.meta.url),'utf8');
+const compressed=fs.readFileSync(new URL('./public/voz/motor.js.gz',import.meta.url));
+const engine=gunzipSync(compressed).toString('utf8');
 test('síntese pt-BR de roteiros distintos sem acesso à rede',()=>{
  const output=[];
  const ctx=vm.createContext({console:{warn(){},log(){},error(){}},self:{postMessage:data=>output.push(data)},setTimeout,clearTimeout});
@@ -22,8 +24,8 @@ test('síntese pt-BR de roteiros distintos sem acesso à rede',()=>{
 });
 test('motor só é servido em homologação e sem acesso à rede',async()=>{
  const url='https://homologacao.invalid/teste-midia/motor-voz.js';let calls=0;
- const env={RADAR_TESTE_ISOLADO:'true',ASSETS:{fetch:async()=>{calls++;return new Response(engine,{headers:{'Content-Type':'application/javascript'}})}}};
- const ok=await worker.fetch(new Request(url),env);assert.equal(ok.status,200);assert.match(ok.headers.get('Content-Security-Policy'),/connect-src 'none'/);
+ const env={RADAR_TESTE_ISOLADO:'true',ASSETS:{fetch:async()=>{calls++;return new Response(compressed,{headers:{'Content-Type':'application/gzip'}})}}};
+ const ok=await worker.fetch(new Request(url),env);assert.equal(ok.status,200);assert.equal(ok.headers.get('Content-Encoding'),'gzip');assert.equal(gunzipSync(Buffer.from(await ok.arrayBuffer())).toString('utf8'),engine);assert.match(ok.headers.get('Content-Security-Policy'),/connect-src 'none'/);
  assert.equal((await worker.fetch(new Request(url),{})).status,404);
  assert.equal((await worker.fetch(new Request('https://radar-afiliados.rmaciel277.workers.dev/teste-midia/motor-voz.js'),env)).status,404);
  assert.equal((await worker.fetch(new Request(url,{method:'POST'}),env)).status,405);
