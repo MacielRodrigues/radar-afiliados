@@ -18,7 +18,7 @@
 <div class="fin-colunas"><div><label for="finComissao">Comissão informada (R$)</label><input id="finComissao" inputmode="decimal" required placeholder="0,00"></div><div><label for="finVenda">Valor do item vendido (R$, opcional)</label><input id="finVenda" inputmode="decimal" placeholder="0,00"></div></div><label for="finPagamento">Data de pagamento (opcional, paga/estornada)</label><input id="finPagamento" type="date"><div id="finMotivoBox" hidden><label for="finMotivo">Motivo da correção (sem dados pessoais)</label><input id="finMotivo" maxlength="120"></div>
 <div class="buttons"><button id="finSalvar" type="submit">Salvar registro</button><button id="finCancelar" type="button" class="secondary">Limpar formulário</button></div></form>
 <h3>Registros por data da venda</h3><div id="finLista"></div><div class="buttons"><button id="finAnterior" type="button" class="secondary">Anterior</button><span id="finPagina" class="muted"></span><button id="finProxima" type="button" class="secondary">Próxima</button></div><div id="finHistorico"></div></div></section>
-<section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><details id="locucaoProduto"><summary>Locução em português</summary><p class="muted">O roteiro é automático. Ouça com uma voz brasileira instalada no aparelho. A prévia falada não é gravada no vídeo.</p><textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary">Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary">Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary">Copiar narração genérica</button></div><label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto">Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary">Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details><p class="muted">Vídeo vertical de 12 segundos. Escolha o modo silencioso, use um áudio local ou baixe o kit para gerar voz em um computador com Piper/FFmpeg. Arquivos não saem do aparelho; nada é publicado.</p></section>
+<section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><div id="videoPreviaBox" hidden><h3>Reproduzir vídeo gerado</h3><video id="videoPrevia" controls playsinline preload="metadata" style="display:block;width:100%;max-width:340px;margin:12px auto;background:#111;border-radius:10px" aria-label="Prévia do vídeo gerado"></video><p id="videoPreviaEstado" role="status" class="muted"></p><a id="videoPreviaBaixar" class="secondary" download>Baixar arquivo do vídeo</a></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><details id="locucaoProduto"><summary>Locução em português</summary><p class="muted">O roteiro é automático. Ouça com uma voz brasileira instalada no aparelho. A prévia falada não é gravada no vídeo.</p><textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary">Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary">Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary">Copiar narração genérica</button></div><label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto">Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary">Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details><p class="muted">Vídeo vertical de 12 segundos. Escolha o modo silencioso, use um áudio local ou baixe o kit para gerar voz em um computador com Piper/FFmpeg. Arquivos não saem do aparelho; nada é publicado.</p></section>
 <h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
 <script>
 let sessaoMfa='';
@@ -69,7 +69,7 @@ function arte(c,url,vertical=false){
  g.font='25px system-ui';g.fillText('Publicidade • Podemos receber comissão',70,vertical?1570:965,940);
  const a=document.createElement('a');a.download='radar-'+c.id+(vertical?'-vertical':'')+'.png';a.href=canvas.toDataURL('image/png');a.click();
 }
-let materiais=[],fotoMaterial=null,gerandoVideo=false,versaoFoto=0;
+let materiais=[],fotoMaterial=null,gerandoVideo=false,versaoFoto=0,videoPreviaUrl=null;
 const origemOficial='https://radar-afiliados.rmaciel277.workers.dev';
 const emTeste=()=>location.origin!==origemOficial;
 function linkMaterial(p){return new URL('/r/indicacao-produto?oferta='+p.id,location.origin).href}
@@ -103,7 +103,25 @@ function atualizarMaterial(){
   el('acoesMaterial').append(btn);
  }
 }
+function limparPreviaVideo(){
+ const v=el('videoPrevia'),box=el('videoPreviaBox'),a=el('videoPreviaBaixar');
+ if(videoPreviaUrl){v.pause?.();v.removeAttribute?.('src');v.load?.();URL.revokeObjectURL(videoPreviaUrl);videoPreviaUrl=null;}
+ box.hidden=true;a.removeAttribute?.('href');el('videoPreviaEstado').textContent='';
+}
+function mostrarPreviaVideo(blob,nome){
+ if(!blob||!blob.size)throw Error('Vídeo vazio.');
+ limparPreviaVideo();
+ const v=el('videoPrevia'),a=el('videoPreviaBaixar');
+ videoPreviaUrl=URL.createObjectURL(blob);
+ v.src=videoPreviaUrl;a.href=videoPreviaUrl;a.download=nome;
+ el('videoPreviaBox').hidden=false;
+ el('videoPreviaEstado').textContent='Arquivo gerado ('+Math.round(blob.size/1024)+' KB). Aguarde os metadados e toque em reproduzir.';
+ v.onloadedmetadata=()=>{el('videoPreviaEstado').textContent='Vídeo '+v.videoWidth+' × '+v.videoHeight+' px; '+(Number.isFinite(v.duration)?v.duration.toFixed(1)+' s.':'duração em validação.');};
+ v.onended=()=>{el('videoPreviaEstado').textContent='Reprodução concluída: '+v.currentTime.toFixed(1)+' s.';};
+ v.onerror=()=>{el('videoPreviaEstado').textContent='Não foi possível reproduzir este formato neste navegador.';};
+}
 function renderMateriais(lista){
+ limparPreviaVideo();
  if(!el('reusarLocucao').checked)limparAudioLocucao();
  pararVozLocal();
  const selecao=el('produtoMaterial');limparFoto();
@@ -220,10 +238,10 @@ async function baixarVideoProduto(p,comAudio=false){
   });
   if(produtoAtual()!==p)throw Error('Seleção alterada. Gere o vídeo novamente.');
   legendaProduto(p);
-  const url=URL.createObjectURL(blob);
-  downloadMaterial(url,'radar-produto-'+p.id+(mix?'-narrado':'')+(blob.type.includes('mp4')?'.mp4':'.webm'));
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
-  el('materialEstado').textContent='Vídeo gerado. Confira o arquivo antes de publicar.';
+  const nome='radar-produto-'+p.id+(mix?'-narrado':'')+(blob.type.includes('mp4')?'.mp4':'.webm');
+  mostrarPreviaVideo(blob,nome);
+  downloadMaterial(videoPreviaUrl,nome);
+  el('materialEstado').textContent='Vídeo gerado. Reproduza e baixe o arquivo antes de publicar.';
  }finally{
   clearInterval(intervalo);clearTimeout(limite);
   if(rec&&rec.state!=='inactive')rec.stop();
@@ -231,10 +249,10 @@ async function baixarVideoProduto(p,comAudio=false){
   if(mix)await mix.fechar();
   gerandoVideo=false;el('produtoMaterial').disabled=false;el('fotoMaterial').disabled=false;
   const status=el('materialEstado').textContent;atualizarMaterial();
-  if(status==='Vídeo gerado. Confira o arquivo antes de publicar.')el('materialEstado').textContent=status;
+  if(status==='Vídeo gerado. Reproduza e baixe o arquivo antes de publicar.')el('materialEstado').textContent=status;
  }
 }
-el('produtoMaterial').onchange=()=>{limparFoto();pararVozLocal();if(!el('reusarLocucao').checked)limparAudioLocucao();atualizarMaterial()};
+el('produtoMaterial').onchange=()=>{limparPreviaVideo();limparFoto();pararVozLocal();if(!el('reusarLocucao').checked)limparAudioLocucao();atualizarMaterial()};
 el('fotoMaterial').onchange=async()=>{
  const arquivo=el('fotoMaterial').files?.[0];if(fotoMaterial)fotoMaterial.close();fotoMaterial=null;const versao=++versaoFoto;
  if(!arquivo)return;
@@ -347,7 +365,7 @@ el('audioLocucao').onchange=async()=>{
  }catch(e){if(versao===versaoAudio){limparAudioLocucao();el('estadoLocucao').textContent=e.message}}
  finally{atualizarLocucao(produtoAtual())}
 };
-el('videoLocucao').onclick=acaoLocucao(async()=>{await baixarVideoProduto(produtoAtual(),true);el('estadoLocucao').textContent='Exportação narrada concluída. Ouça o arquivo para validar.'});
+el('videoLocucao').onclick=acaoLocucao(async()=>{await baixarVideoProduto(produtoAtual(),true);el('estadoLocucao').textContent='Vídeo narrado gerado. Reproduza o arquivo para validar.'});
 
 const estadosFin={pendente:'Pendentes',aprovada:'Aprovadas (não pagas)',paga:'Pagas',recusada:'Recusadas',estornada:'Estornadas',anulada:'Anuladas'};
 const plataformasFin={mercadolivre:'Mercado Livre',shopee:'Shopee',tiktokshop:'TikTok Shop',outro:'Outra'};

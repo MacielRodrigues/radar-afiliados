@@ -1,5 +1,6 @@
 // Entrada exclusiva para homologação. Nunca usar na branch main.
 import base,{Fila as FilaBase} from './worker.js';
+import {paginaDivulgacao} from './pagina-divulgacao.js';
 
 export const flagsIsoladas=Object.freeze({
   PUBLICAR:'false',DIVULGACAO_PUBLICAR:'false',MONITOR_INSCRITOS:'false',
@@ -17,7 +18,7 @@ export function ambienteIsolado(raw){
 export class Fila extends FilaBase{
   constructor(ctx,env){super(ctx,ambienteIsolado(env))}
 }
-// A amostra é fornecida apenas depois da autenticação da API de divulgação.
+// A amostra da API de divulgação exige autenticação; a demo separada usa apenas dados fictícios.
 // Não existe no catálogo, na fila, no banco ou em endpoints de venda.
 const ID_AMOSTRA=900000001;
 const amostra=()=>({id:ID_AMOSTRA,titulo:'Produto fictício — demonstração de mídia',loja:'LOJA DE TESTE',categoria:'Homologação',validade:Date.now()+3600000});
@@ -36,10 +37,43 @@ el('verArteTeste').onclick=async()=>{
  }catch(e){status.textContent='Falha ao gerar PNG.';}
 };
 `;
+// Demonstração sem acesso administrativo: somente dados inventados e mídia local.
+// CSP impede chamadas de rede a partir desta página. Sem acesso ao Durable Object.
+async function demoMidia(request,env){
+ const url=new URL(request.url);
+ if(env.RADAR_TESTE_ISOLADO!=='true'||url.origin==='https://radar-afiliados.rmaciel277.workers.dev')return new Response(null,{status:404});
+ if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+ const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
+ if(request.method==='HEAD')return new Response(null,{headers});
+ const html=await paginaDivulgacao('GET').text();
+ const demoScript=`
+ document.title='Radar — laboratório de mídia';
+ document.querySelector('header').innerHTML='<h1>Teste de vídeo e locução</h1><p>Produto fictício. Nenhum acesso à conta ou publicação. Arquivos ficam no aparelho.</p>';
+ el('dados').hidden=false;
+ renderMateriais([${JSON.stringify(amostra())}]);
+ const nota=document.createElement('p');nota.textContent='Para testar no Android: gere o vídeo, toque em reproduzir e ouça o roteiro (voz local pt-BR).';
+ el('estudioProduto').prepend(nota);
+ const btn=document.createElement('button');btn.id='audioTecnico';btn.type='button';btn.className='secondary';btn.textContent='Carregar sinal de áudio técnico (não é voz)';
+ el('locucaoProduto').append(btn);
+ btn.onclick=async()=>{
+  const p=produtoAtual();let ctx;
+  try{
+   ctx=contextoAudio();const taxa=ctx.sampleRate;const b=ctx.createBuffer(1,Math.round(taxa*2.5),taxa);const c=b.getChannelData(0);
+   for(let i=0;i<c.length;i++){const t=i/taxa;c[i]=0.12*Math.sin(2*Math.PI*(t<1.25?440:660)*t)*Math.min(1,t/0.06,(2.5-t)/0.06);}
+   validarBufferLocucao(b);audioLocucao={id:p.id,buffer:b};el('estadoLocucao').textContent='Sinal técnico local pronto (2,5 s; não contém fala). Gere o vídeo com locução para testar a faixa.';
+   atualizarLocucao(p);
+  }catch(e){el('estadoLocucao').textContent='Sinal de teste indisponível.';}
+  finally{if(ctx)await ctx.close().catch(()=>{});}
+ };
+ `;
+ const style='<style>main>section:first-child{display:none!important}#dados>*:not(#estudioProduto){display:none!important}#estudioProduto{margin:0 auto;max-width:720px}</style>';
+ return new Response(html.replace('</head>',style+'</head>').replace('</script>',demoScript+'\n</script>'),{headers});
+}
 export default {
   async fetch(request,env){
-    const response=await base.fetch(request,ambienteIsolado(env));
     const path=new URL(request.url).pathname;
+    if(path==='/teste-midia')return demoMidia(request,env);
+    const response=await base.fetch(request,ambienteIsolado(env));
     if(request.method==='GET'&&path==='/api/divulgacao'&&response.ok){
       const data=await response.json();
       return Response.json({...data,materiais:[...(data.materiais||[]),amostra()]},{headers:response.headers});
