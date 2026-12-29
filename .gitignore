@@ -1,4 +1,2 @@
-.wrangler/
-.dev.vars*
-.env*
 node_modules/
+public/voz/motor.js

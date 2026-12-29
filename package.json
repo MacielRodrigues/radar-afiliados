@@ -1,0 +1,12 @@
+{
+  "name": "radar-afiliados-homologacao-voz",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:voz": "node build-voz.cjs"
+  },
+  "dependencies": {
+    "mespeak": "2.0.2"
+  },
+  "type": "module"
+}

@@ -3,6 +3,7 @@
   "main": "worker-isolado.js",
   "compatibility_date": "2026-12-25",
   "keep_vars": false,
+  "build": {"command": "npm run build:voz"},
   "workers_dev": false,
   "preview_urls": false,
   "assets": {

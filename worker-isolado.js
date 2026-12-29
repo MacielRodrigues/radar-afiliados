@@ -43,7 +43,7 @@ async function demoMidia(request,env){
  const url=new URL(request.url);
  if(env.RADAR_TESTE_ISOLADO!=='true'||url.origin==='https://radar-afiliados.rmaciel277.workers.dev')return new Response(null,{status:404});
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
- const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
+ const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src blob: data:; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"};
  if(request.method==='HEAD')return new Response(null,{headers});
  const html=await paginaDivulgacao('GET').text();
  const demoScript=`
@@ -53,6 +53,36 @@ async function demoMidia(request,env){
  renderMateriais([${JSON.stringify(amostra())}]);
  const nota=document.createElement('p');nota.textContent='Para testar no Android: gere o vídeo, toque em reproduzir e ouça o roteiro (voz local pt-BR).';
  el('estudioProduto').prepend(nota);
+ const auto=document.createElement('button');auto.id='audioAutomatico';auto.type='button';auto.className='secondary';auto.textContent='Gerar narração automática (voz sintética offline)';
+ el('locucaoProduto').querySelector('summary').after(auto);
+ let sintetizando=false;
+ auto.onclick=async()=>{
+  if(sintetizando||gerandoVideo)return;
+  const p=produtoAtual();if(!produtoValido(p))return;
+  pararVozLocal();limparAudioLocucao();atualizarLocucao(p);
+  const versao=versaoAudio;
+  sintetizando=true;auto.disabled=true;el('estadoLocucao').textContent='Preparando a narração pt-BR no aparelho…';
+  let motor,ctx,timeout;
+  try{
+   if(typeof Worker!=='function')throw Error('Motor offline indisponível neste navegador.');
+   motor=new Worker('/teste-midia/motor-voz.js');
+   const wav=await new Promise((resolve,reject)=>{
+    timeout=setTimeout(()=>reject(Error('Motor de voz demorou demais; tente mais tarde.')),25000);
+    motor.onmessage=({data})=>data?.wav instanceof ArrayBuffer?resolve(data.wav):reject(Error(data?.error||'Motor retornou áudio inválido.'));
+    motor.onerror=()=>reject(Error('Motor offline não pôde ser iniciado.'));
+    motor.postMessage(roteiroProduto(p));
+   });
+   if(versao!==versaoAudio||produtoAtual()?.id!==p.id)return;
+   ctx=contextoAudio();
+   const buffer=await ctx.decodeAudioData(wav);
+   validarBufferLocucao(buffer);
+   if(versao!==versaoAudio||produtoAtual()?.id!==p.id)return;
+   el('reusarLocucao').checked=false;
+   audioLocucao={id:p.id,buffer};
+   el('estadoLocucao').textContent='Narração pt-BR pronta ('+buffer.duration.toFixed(1)+' s). Toque em Gerar vídeo com locução.';
+  }catch(e){if(versao===versaoAudio)el('estadoLocucao').textContent=e.message;}
+  finally{clearTimeout(timeout);motor?.terminate();if(ctx)await ctx.close().catch(()=>{});sintetizando=false;auto.disabled=false;atualizarLocucao(produtoAtual());}
+ };
  const btn=document.createElement('button');btn.id='audioTecnico';btn.type='button';btn.className='secondary';btn.textContent='Carregar sinal de áudio técnico (não é voz)';
  el('locucaoProduto').append(btn);
  btn.onclick=async()=>{
@@ -73,6 +103,14 @@ export default {
   async fetch(request,env){
     const path=new URL(request.url).pathname;
     if(path==='/teste-midia')return demoMidia(request,env);
+    if(path==='/teste-midia/motor-voz.js'){
+      const u=new URL(request.url);
+      if(env.RADAR_TESTE_ISOLADO!=='true'||u.origin==='https://radar-afiliados.rmaciel277.workers.dev'||!env.ASSETS)return new Response(null,{status:404});
+      if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+      const asset=await env.ASSETS.fetch(new Request(new URL('/voz/motor.js',u),{method:request.method}));
+      if(!asset.ok||!String(asset.headers.get('Content-Type')).includes('javascript'))return new Response(null,{status:503});
+      return new Response(asset.body,{headers:{'Content-Type':'application/javascript; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'"}});
+    }
     const response=await base.fetch(request,ambienteIsolado(env));
     if(request.method==='GET'&&path==='/api/divulgacao'&&response.ok){
       const data=await response.json();
