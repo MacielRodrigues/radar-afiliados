@@ -41,4 +41,5 @@ self.onmessage=({data})=>{
 fs.writeFileSync(path.join(out,'motor.js'),bundle);
 const gzip=gzipSync(bundle,{level:9});
 fs.writeFileSync(path.join(out,'motor.js.gz'),gzip);
+fs.writeFileSync(path.join(__dirname,'voz-compacta.js'),'// Generated standalone GPL-3.0 meSpeak engine. Rebuild: npm run build:voz.\nexport const motorVozGzip = '+JSON.stringify(gzip.toString('base64'))+';\n');
 console.log('Motor local pt-BR:',Buffer.byteLength(bundle),'bytes; comprimido:',gzip.length,'bytes');

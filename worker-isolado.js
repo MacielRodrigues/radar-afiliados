@@ -1,6 +1,7 @@
 // Entrada exclusiva para homologação. Nunca usar na branch main.
 import base,{Fila as FilaBase} from './worker.js';
 import {paginaDivulgacao} from './pagina-divulgacao.js';
+import {motorVozGzip} from './voz-compacta.js';
 
 export const flagsIsoladas=Object.freeze({
   PUBLICAR:'false',DIVULGACAO_PUBLICAR:'false',MONITOR_INSCRITOS:'false',
@@ -105,11 +106,15 @@ export default {
     if(path==='/teste-midia')return demoMidia(request,env);
     if(path==='/teste-midia/motor-voz.js'){
       const u=new URL(request.url);
-      if(env.RADAR_TESTE_ISOLADO!=='true'||u.origin==='https://radar-afiliados.rmaciel277.workers.dev'||!env.ASSETS)return new Response(null,{status:404});
+      if(env.RADAR_TESTE_ISOLADO!=='true'||u.origin==='https://radar-afiliados.rmaciel277.workers.dev')return new Response(null,{status:404});
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
-      const asset=await env.ASSETS.fetch(new Request(new URL('/voz/motor.js.gz',u),{method:request.method}));
-      if(!asset.ok||!asset.headers.get('Content-Type')||/text\/html/i.test(asset.headers.get('Content-Type')))return new Response(null,{status:503});
-      return new Response(asset.body,{encodeBody:'manual',headers:{'Content-Encoding':'gzip','Content-Type':'application/javascript; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'"}});
+      const headers={'Content-Encoding':'gzip','Content-Type':'application/javascript; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=3600','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'none'; object-src 'none'"};
+      if(request.method==='HEAD')return new Response(null,{headers});
+      // Compiled payload is independent of the static-asset binding in preview.
+      const bin=atob(motorVozGzip);
+      const bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      return new Response(bytes,{encodeBody:'manual',headers});
     }
     const response=await base.fetch(request,ambienteIsolado(env));
     if(request.method==='GET'&&path==='/api/divulgacao'&&response.ok){
