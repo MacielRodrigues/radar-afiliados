@@ -6,3 +6,6 @@
 - Neste ambiente de teste, a página está isolada e usa somente um clipe neural previamente sintetizado de 8,1 s. O clipe genérico de 7,1 s pode ser reaproveitado para ofertas revisadas. Não há processamento neural no celular nem automação de servidor/agendamento implantada.
 - O modelo (~63 MB) não é enviado ao celular; o arquivo MP3 é incorporado à página, sem serviços externos em tempo de execução. A voz robótica segue como alternativa.
 - Antes de produção: confirmar qualidade no Android, verificar licença e atribuição; integrar gerador num ambiente de execução autorizado sem custos automáticos, manter publicidade/aviso de comissão e revisão da oferta. Nenhum envio ou publicação foi ativado.
+
+## Ajuste de qualidade: 29/12/2026
+Gravação Android confirmou a fala neural nas duas reproduções. O nível da gravação estava cerca de 8–10 dB acima da amostra em vários trechos, com picos AAC acima de 0 dBFS; não é possível isolar se o ganho veio do player, gravador ou aparelho. Para reduzir risco de saturação e sibilância, foi aplicado filtro passa-altas 90 Hz, redução de agudos em torno de 5,6 kHz, passa-baixas 6,5 kHz, normalização conservadora e MP3 96 kbps. A mesma fala, sem nova síntese, foi mantida. O pico decodificado da demo ficou cerca de -12 dBFS. Validar no Android.

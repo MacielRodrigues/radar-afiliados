@@ -53,7 +53,7 @@ async function demoMidia(request,env){
  document.querySelector('header').innerHTML='<h1>Teste de vídeo e locução</h1><p>Produto fictício. Nenhum acesso à conta ou publicação. Arquivos ficam no aparelho.</p>';
  el('dados').hidden=false;
  renderMateriais([${JSON.stringify(amostra())}]);
- const nota=document.createElement('p');nota.textContent='Novo: use a voz neural de demonstração, depois gere o vídeo com locução. Não é necessário baixar um modelo nem gravar a voz.';
+ const nota=document.createElement('p');nota.textContent='Novo: voz neural com volume e agudos suavizados. Use a voz neural de demonstração, depois gere o vídeo com locução. Não é necessário baixar um modelo nem gravar a voz.';
  el('estudioProduto').prepend(nota);
  const auto=document.createElement('button');auto.id='audioAutomatico';auto.type='button';auto.className='secondary';auto.textContent='Gerar voz robótica (reserva offline)';
  el('locucaoProduto').querySelector('summary').after(auto);

@@ -43,8 +43,8 @@ def main():
                 with wave.open(str(clean),"wb") as dst:
                     dst.setparams(params);dst.writeframes(data)
                 subprocess.run(["ffmpeg","-v","error","-xerror","-nostdin","-i",str(clean),
-                                "-af","loudnorm=I=-16:TP=-1.5:LRA=7","-ar","24000","-ac","1",
-                                "-c:a","libmp3lame","-b:a","64k",str(a.saida)],check=True,timeout=30)
+                                "-af","highpass=f=90,equalizer=f=5600:t=q:w=0.9:g=-5,lowpass=f=6500:p=2,loudnorm=I=-19:TP=-9:LRA=7,volume=-3dB","-ar","24000","-ac","1",
+                                "-c:a","libmp3lame","-b:a","96k",str(a.saida)],check=True,timeout=30)
                 print(f"Narração neural gerada: {duration:.2f} s")
                 return
         raise SystemExit("Roteiro muito longo; encurte o texto. Nenhuma fala cortada.")
