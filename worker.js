@@ -16,7 +16,7 @@ import {prepararReposicao, existeLinkEquivalente} from "./preparacao.js";
 import {Operacao, registrarCiclo} from "./operacao.js";
 import {paginaDivulgacao} from "./pagina-divulgacao.js";
 import {Rascunhos,envioFoto} from "./rascunhos.js";
-const VERSION = "1.4.13";
+const VERSION = "1.4.14";
 const CHAT_ID = "-1005761750533";
 // Diagnóstico único solicitado pelo operador; não altera PUBLICAR.
 const TESTE_REAL_ID = "validacao-2026-12-26";
@@ -258,8 +258,13 @@ export class Fila {
       const u=new URL(request.url);
       return paginaCatalogo(catalogo(this.sql),request.method,200,{filtros:filtrosCatalogo(u.searchParams),indexavel:u.searchParams.get("indexavel")==="1"});
     }
-    if (caminho === '/divulgacao-painel' && request.method==='GET')
-      return Response.json({...this.divulgacao.painel(),inscritos:this.monitor.status()},{headers:{'Cache-Control':'no-store'}});
+    if (caminho === '/divulgacao-painel' && request.method==='GET') {
+      // Compartilhamento manual usa a mesma projeção pública de ofertas válidas.
+      // Falha do catálogo não pode tornar o painel e as campanhas indisponíveis.
+      let ofertasWhatsApp=[],ofertasWhatsAppDisponivel=true;
+      try { ofertasWhatsApp=catalogo(this.sql); } catch { ofertasWhatsAppDisponivel=false; }
+      return Response.json({...this.divulgacao.painel(),inscritos:this.monitor.status(),ofertasWhatsApp,ofertasWhatsAppDisponivel},{headers:{'Cache-Control':'no-store'}});
+    }
     if (caminho.startsWith('/r/'))return this.divulgacao.redirecionar(caminho.slice(3),request.method);
     if (caminho === '/shopee-fluxo') {
       if(request.method==='GET')return Response.json(this.fluxoShopee.status(),{headers:{'Cache-Control':'no-store'}});

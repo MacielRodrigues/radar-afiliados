@@ -2,6 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Radar Divulgação</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f3f6f3;color:#18382a}header{background:#133b2c;color:#fff;padding:24px 20px}header a{color:#b7e8c6;font-size:14px}h1{margin:14px 0 0;font-size:27px}h2{font-size:18px;margin:0 0 14px}main{max-width:960px;margin:auto;padding:20px}section,article{background:#fff;border:1px solid #dfe8df;border-radius:16px;padding:18px;margin-bottom:14px}label{font-size:14px;font-weight:600}input{display:block;padding:12px;width:100%;margin:8px 0;border:1px solid #b8c9be;border-radius:10px;font-size:16px}button{border:0;border-radius:10px;background:#187446;color:white;padding:12px 15px;font-weight:600;font-size:14px;cursor:pointer}button.secondary{background:#edf4ee;color:#19482e}button:disabled{opacity:.5}.buttons{display:flex;gap:8px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px} .stats section{margin:0}.stat{font-size:30px;font-weight:750}.muted{font-size:13px;color:#52695b}article h3{margin:0;font-size:17px}article .badge{font-size:12px;font-weight:650;color:#17673f;background:#e4f4e7;padding:5px 9px;border-radius:20px;display:inline-block;margin-top:8px}article p{white-space:pre-line;line-height:1.5}#aviso{min-height:22px;font-size:14px}#lista{margin-top:18px} @media(max-width:450px){main{padding:14px}.stats{gap:8px}.stats section{padding:12px}}
+.app-link{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;border-radius:10px;background:#187446;color:#fff;padding:12px 15px;font-weight:600;font-size:14px;cursor:pointer}.app-link.secondary{background:#edf4ee;color:#19482e}.app-link[aria-disabled="true"]{opacity:.5;cursor:default}.app-link:focus-visible{outline:3px solid #d99e23;outline-offset:2px}#ofertaWhatsApp,#legendaWhatsApp{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid #b8c9be;border-radius:10px;font:inherit;color:#18382a;background:#fff}#legendaWhatsApp{resize:vertical;min-height:156px}
 </style></head>
 <body><header><a href="/">← Radar Afiliados</a><a href="/privacidade.html" style="margin-left:12px">Privacidade</a><h1>Radar Divulgação</h1><p>Campanhas e acompanhamento do canal</p></header>
 <main><section><label for="chave">Chave do painel</label><input id="chave" type="password" autocomplete="off"><label for="codigoMfa">Código do autenticador (se ativado)</label><input id="codigoMfa" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button id="atualizar">Consultar campanhas</button><p id="aviso" role="status"></p></section>
@@ -9,7 +10,11 @@
 <section style="margin-top:14px"><h2>Inscritos no Telegram</h2><div class="stat" id="inscritos">—</div><p id="variacao" class="muted"></p><p id="monitorStatus" class="muted"></p><div id="historicoInscritos"></div></section>
 <section><h2>Publicação automática</h2><p id="modo"></p><p id="envios" class="muted"></p><p class="muted">Acessos podem incluir prévias e robôs. Não representam inscritos ou vendas.</p><p id="recomendacao"></p></section>
 <section><h2>Desempenho dos últimos 7 dias</h2><div class="stat" id="semanaAcessos">—</div><p id="semanaComparacao" class="muted"></p><div id="canaisRecentes"></div><p id="conviteCatalogo" class="muted"></p><details><summary>Acessos por dia e origem</summary><div id="diasRecentes"></div><div id="origensRecentes"></div></details><p class="muted">Contagem de acessos, não de pessoas únicas, inscrições ou vendas. Hoje e o primeiro dia de medição podem estar incompletos. Os dias anteriores ao início da medição não são estimados.</p></section>
-<h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
+<section id="whatsapp"><h2>Ofertas para WhatsApp</h2>
+<p>Escolha uma oferta já publicada no Telegram. Confira o preço, disponibilidade e se ela já foi divulgada no grupo antes de enviar.</p>
+<label for="ofertaWhatsApp">Oferta publicada</label><select id="ofertaWhatsApp"></select><textarea id="legendaWhatsApp" readonly aria-label="Legenda pronta"></textarea><div id="acoesWhatsApp" class="buttons"></div><p id="estadoWhatsApp" role="status" class="muted"></p>
+<p class="muted">Selecione o grupo Radar de Ofertas | Brasil no WhatsApp comum e confirme o envio pessoalmente. Se a abertura direta falhar, use o seletor do Android ou copie a legenda. Fotos disponíveis podem ser abertas e anexadas manualmente; nada é enviado automaticamente.</p>
+</section><h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
 <script>
 let sessaoMfa='';
 async function chamarAdmin(url,opcoes={}){
@@ -75,7 +80,99 @@ function renderDesempenho(data){
  el('diasRecentes').replaceChildren(...d.dias.map(x=>elemento('p',x.dia.split('-').reverse().join('/')+' — '+(x.total===null?'sem medição':x.total+' acesso(s)'),'muted')));
  el('origensRecentes').replaceChildren(...d.porOrigem.map(x=>elemento('p',x.canal+' · '+x.acao+' — '+x.semana+' acesso(s)','muted')));
 }
+const origemOficial='https://radar-afiliados.rmaciel277.workers.dev';
+const emTeste=()=>location.origin!==origemOficial;
+// Mesmo direcionamento validado no painel móvel, sem API e sem envio automático.
+const appsWhatsApp=Object.freeze({comum:'com.whatsapp',business:'com.whatsapp.w4b'});
+function validarTextoWhatsApp(texto){
+ if(emTeste())throw Error('PRÉVIA — compartilhamento externo desativado.');
+ if(typeof texto!=='string'||!texto.trim())throw Error('Não há legenda disponível.');
+ return texto;
+}
+function linkWhatsApp(texto,app='comum'){
+ validarTextoWhatsApp(texto);
+ if(!Object.hasOwn(appsWhatsApp,app))throw Error('Aplicativo inválido.');
+ const fallback=origemOficial+'/divulgacao?whatsapp_fallback=1';
+ return 'intent://send?text='+encodeURIComponent(texto)+'#Intent;scheme=whatsapp;package='+appsWhatsApp[app]+';S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
+}
+async function escolherWhatsApp(texto){
+ validarTextoWhatsApp(texto);
+ if(typeof navigator==='undefined'||typeof navigator.share!=='function')throw Error('Seletor indisponível. Copie a legenda e abra o WhatsApp comum.');
+ await navigator.share({text:texto});
+}
+function acoesWhatsApp(container,obterTexto,statusId,bloqueado=false){
+ const desativado=emTeste()||bloqueado;
+ const aviso='Escolha o grupo Radar de Ofertas | Brasil ou outro destino autorizado e revise antes de enviar. Nenhuma publicação foi registrada.';
+ for(const [app,nome] of [['comum','Abrir WhatsApp comum'],['business','Abrir WhatsApp Business']]){
+  const a=elemento('a',nome,app==='comum'?'app-link':'app-link secondary');
+  if(desativado){a.ariaDisabled='true';}
+  else{a.href=linkWhatsApp(obterTexto(),app);a.rel='noreferrer';}
+  a.onclick=e=>{
+   try{
+    if(bloqueado)throw Error('Aguarde a geração do material.');
+    a.href=linkWhatsApp(obterTexto(),app);
+    el(statusId).textContent=aviso;
+   }catch(err){e.preventDefault();el(statusId).textContent=err.message;}
+  };
+  container.append(a);
+ }
+ const btn=elemento('button','Escolher aplicativo pelo Android','secondary');
+ btn.type='button';btn.disabled=desativado;
+ btn.onclick=async()=>{
+  try{
+   if(bloqueado)throw Error('Aguarde a geração do material.');
+   await escolherWhatsApp(obterTexto());
+   el(statusId).textContent=aviso;
+  }catch(err){el(statusId).textContent=err?.name==='AbortError'?'Compartilhamento cancelado.':err.message;}
+ };
+ container.append(btn);
+}
+
+let ofertasWhatsApp=[];
+function legendaWhatsAppProduto(o,agora=Date.now()){
+ if(!o||typeof o.titulo!=='string'||!o.titulo.trim()||o.titulo.length>240||!Number.isFinite(o.validade)||o.validade<=agora)throw Error('Oferta vencida ou indisponível. Consulte novamente.');
+ const link=new URL(o.link);
+ if(link.protocol!=='https:'||link.username||link.password||link.port||link.search||link.hash||!['meli.la','s.shopee.com.br','shope.ee'].includes(link.hostname)||!/^\/[A-Za-z0-9_-]{2,200}\/?$/.test(link.pathname))throw Error('Link de oferta inválido.');
+ const titulo=o.titulo.replace(/[\r\n]+/g,' ').trim();
+ const preco=typeof o.preco==='string'&&o.preco.trim()?'Preço registrado na publicação: '+o.preco+'\n':'';
+ return (emTeste()?'[PRÉVIA — NÃO PUBLICAR]\n':'')+'#Publicidade\n🛒 '+titulo+'\n\n'+preco+'Confira preço e disponibilidade na loja:\n'+link.href+'\n\n'+avisoAfiliado;
+}
+function fotoWhatsAppProduto(o){
+ try{const u=new URL(o.foto);return u.protocol==='https:'&&u.hostname==='http2.mlstatic.com'&&!u.username&&!u.password&&!u.port?u.href:null;}catch{return null;}
+}
+function atualizarOfertaWhatsApp(){
+ const selecionado=el('ofertaWhatsApp').value;
+ const o=selecionado===''?null:ofertasWhatsApp[Number(selecionado)];
+ const box=el('acoesWhatsApp'),estado=el('estadoWhatsApp');
+ box.replaceChildren();el('legendaWhatsApp').value='';
+ if(!o){estado.textContent='Nenhuma oferta publicada e válida disponível.';return;}
+ let legenda;
+ try{legenda=legendaWhatsAppProduto(o);}catch(e){estado.textContent=e.message;return;}
+ el('legendaWhatsApp').value=legenda;
+ estado.textContent=emTeste()?'PRÉVIA — compartilhamento externo desativado.':'Revise a oferta antes de compartilhar.';
+ acoesWhatsApp(box,()=>legendaWhatsAppProduto(o),'estadoWhatsApp');
+ const copiarBtn=elemento('button','Copiar legenda','secondary');copiarBtn.type='button';copiarBtn.disabled=emTeste();
+ copiarBtn.onclick=()=>{try{copiar(validarTextoWhatsApp(legendaWhatsAppProduto(o)));}catch(e){estado.textContent=e.message;}};
+ box.append(copiarBtn);
+ if(fotoWhatsAppProduto(o)){
+  const btn=elemento('button','Abrir foto original','secondary');btn.type='button';btn.disabled=emTeste();
+  btn.onclick=()=>{try{validarTextoWhatsApp(legendaWhatsAppProduto(o));window.open(fotoWhatsAppProduto(o),'_blank','noopener,noreferrer');}catch(e){estado.textContent=e.message;}};
+  box.append(btn);
+ }
+}
+function renderOfertasWhatsApp(lista,disponivel=true){
+ const selecao=el('ofertaWhatsApp'),vistos=new Set();
+ ofertasWhatsApp=(Array.isArray(lista)?lista:[]).filter(o=>{
+  try{legendaWhatsAppProduto(o);if(vistos.has(o.link))return false;vistos.add(o.link);return true;}catch{return false;}
+ });
+ selecao.replaceChildren(...ofertasWhatsApp.map((o,i)=>{const a=elemento('option',o.titulo);a.value=String(i);return a;}));
+ selecao.value=ofertasWhatsApp.length?'0':'';
+ atualizarOfertaWhatsApp();
+ if(!disponivel)el('estadoWhatsApp').textContent='Ofertas temporariamente indisponíveis. Consulte novamente.';
+}
+
 function render(data){
+ renderOfertasWhatsApp(data.ofertasWhatsApp,data.ofertasWhatsAppDisponivel!==false);
  renderDesempenho(data);
  const m=data.inscritos;
  el('inscritos').textContent=m?.atual??'—';
@@ -97,15 +194,19 @@ function render(data){
   if(['Instagram','TikTok'].includes(c.canal))acoes.push(['Copiar roteiro de 15 s',()=>copiar(textoCampanha(c,url,'roteiro'))]);
   for(const [nome,fn] of acoes){
     const btn=elemento('button',nome,'secondary');btn.onclick=()=>{try{fn()}catch(e){el('aviso').textContent='Não foi possível concluir: '+e.message}};b.append(btn);
-  }a.append(b);el('lista').append(a);
+  }
+  if(c.canal==='WhatsApp')acoesWhatsApp(b,()=>texto,'aviso');
+  a.append(b);el('lista').append(a);
  }
  el('ambiente').textContent=location.origin==='https://radar-afiliados.rmaciel277.workers.dev'?'Links oficiais de divulgação. Use o formato da rede que você escolheu.':'AMBIENTE DE TESTE — não compartilhe estes links publicamente.';
  el('dados').hidden=false;
 }
+el('ofertaWhatsApp').onchange=atualizarOfertaWhatsApp;
+if(typeof location!=='undefined'&&typeof location.search==='string'&&new URLSearchParams(location.search).has('whatsapp_fallback'))el('aviso').textContent='Não foi possível abrir diretamente. Consulte as campanhas e use o seletor do Android ou copie a legenda.';
 el('atualizar').onclick=async()=>{el('atualizar').disabled=true;el('aviso').textContent='Consultando…';try{
  const r=await chamarAdmin('/api/divulgacao',{cache:'no-store'});
  if(!r.ok)throw Error([401,429].includes(r.status)?await r.text():'Painel indisponível.');
  render(await r.json());el('aviso').textContent='Atualizado.';
 }catch(e){el('dados').hidden=true;el('aviso').textContent=e.message}finally{el('atualizar').disabled=false}};
-el('chave').oninput=()=>{sessaoMfa='';el('codigoMfa').value='';el('dados').hidden=true;el('lista').replaceChildren()};
+el('chave').oninput=()=>{sessaoMfa='';el('codigoMfa').value='';el('dados').hidden=true;el('lista').replaceChildren();renderOfertasWhatsApp([])};
 </script></body></html>
