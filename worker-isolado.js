@@ -2,6 +2,7 @@
 import base,{Fila as FilaBase} from './worker.js';
 import {paginaDivulgacao} from './pagina-divulgacao.js';
 import {motorVozGzip} from './voz-compacta.js';
+import {clipesNeurais} from './voz-neural-clipes.js';
 
 export const flagsIsoladas=Object.freeze({
   PUBLICAR:'false',DIVULGACAO_PUBLICAR:'false',MONITOR_INSCRITOS:'false',
@@ -52,11 +53,36 @@ async function demoMidia(request,env){
  document.querySelector('header').innerHTML='<h1>Teste de vídeo e locução</h1><p>Produto fictício. Nenhum acesso à conta ou publicação. Arquivos ficam no aparelho.</p>';
  el('dados').hidden=false;
  renderMateriais([${JSON.stringify(amostra())}]);
- const nota=document.createElement('p');nota.textContent='Para testar no Android: gere o vídeo, toque em reproduzir e ouça o roteiro (voz local pt-BR).';
+ const nota=document.createElement('p');nota.textContent='Novo: use a voz neural de demonstração, depois gere o vídeo com locução. Não é necessário baixar um modelo nem gravar a voz.';
  el('estudioProduto').prepend(nota);
- const auto=document.createElement('button');auto.id='audioAutomatico';auto.type='button';auto.className='secondary';auto.textContent='Gerar narração automática (voz sintética offline)';
+ const auto=document.createElement('button');auto.id='audioAutomatico';auto.type='button';auto.className='secondary';auto.textContent='Gerar voz robótica (reserva offline)';
  el('locucaoProduto').querySelector('summary').after(auto);
  let sintetizando=false;
+ const neural=document.createElement('button');neural.id='audioNeural';neural.type='button';neural.textContent='Usar voz neural (recomendada)';
+ el('locucaoProduto').querySelector('summary').after(neural);
+ const infoNeural=document.createElement('p');infoNeural.className='muted';infoNeural.textContent='Amostra neural pt-BR de demonstração, preparada com Piper. Para este teste, o áudio já vem pronto; não é síntese neural no celular.';
+ neural.after(infoNeural);
+ const clipNeural=${JSON.stringify(clipesNeurais.demo)};
+ neural.onclick=async()=>{
+  if(sintetizando||gerandoVideo)return;
+  const p=produtoAtual();if(!produtoValido(p)||p.id!==900000001)return;
+  pararVozLocal();limparAudioLocucao();atualizarLocucao(p);
+  const versao=versaoAudio;let ctx;
+  sintetizando=true;neural.disabled=true;auto.disabled=true;
+  try{
+   el('estadoLocucao').textContent='Carregando voz neural pt-BR…';
+   ctx=contextoAudio();
+   const bytes=Uint8Array.from(atob(clipNeural.base64),c=>c.charCodeAt(0));
+   const buffer=await ctx.decodeAudioData(bytes.buffer);
+   validarBufferLocucao(buffer);
+   if(versao!==versaoAudio||produtoAtual()?.id!==p.id)return;
+   el('reusarLocucao').checked=false;
+   audioLocucao={id:p.id,buffer};
+   el('estadoLocucao').textContent='Voz neural pronta ('+buffer.duration.toFixed(1)+' s). Toque em Gerar vídeo com locução.';
+   infoNeural.textContent='Narração: '+clipNeural.roteiro;
+  }catch(e){if(versao===versaoAudio)el('estadoLocucao').textContent='Não foi possível carregar a voz neural: '+e.message;}
+  finally{if(ctx)await ctx.close().catch(()=>{});sintetizando=false;neural.disabled=false;auto.disabled=false;atualizarLocucao(produtoAtual());}
+ };
  auto.onclick=async()=>{
   if(sintetizando||gerandoVideo)return;
   const p=produtoAtual();if(!produtoValido(p))return;
