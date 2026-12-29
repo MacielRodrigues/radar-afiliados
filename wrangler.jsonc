@@ -1,26 +1,17 @@
 {
-  "name": "radar-afiliados",
-  "main": "worker.js",
-  "keep_vars": true,
-  "vars": {
-    "PUBLICAR": "true",
-    "SHOPEE_ENABLED": "false",
-    "SHOPEE_CAPTACAO_ENABLED": "false",
-    "SHOPEE_LINKS_ENABLED": "false",
-    "SHOPEE_FLUXO_ENABLED": "false",
-    "DIVULGACAO_PUBLICAR": "false",
-    "MONITOR_INSCRITOS": "true"
-  },
+  "name": "radar-afiliados-teste-v1515",
+  "main": "worker-isolado.js",
   "compatibility_date": "2026-12-25",
+  "keep_vars": false,
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": true
   },
   "triggers": {
-    "crons": [
-      "*/15 * * * *"
-    ]
+    "crons": []
   },
   "durable_objects": {
     "bindings": [
@@ -38,25 +29,22 @@
       ]
     }
   ],
+  "ratelimits": [
+    {
+      "name": "RADAR_RATE_LIMIT",
+      "namespace_id": "481527915",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "RADAR_TESTE_ISOLADO": "true"
+  },
   "previews": {
-    "ai": { "binding": "RADAR_AI" },
     "vars": {
-      "PUBLICAR": "false",
-      "SHOPEE_ENABLED": "false",
-      "SHOPEE_CAPTACAO_ENABLED": "false",
-      "SHOPEE_LINKS_ENABLED": "false",
-      "SHOPEE_FLUXO_ENABLED": "false",
-      "DIVULGACAO_PUBLICAR": "false",
-      "MONITOR_INSCRITOS": "false",
-      "RADAR_IA_OPENROUTER_TESTE": "true",
-      "RADAR_IA_PREVIEW_ORIGIN": "https://ia-etapa1-v1-5-0-radar-afiliados.rmaciel277.workers.dev",
-      "RADAR_IA_CLOUDFLARE_TESTE": "true",
-      "RADAR_IA_CAMPANHA_TESTE": "true",
-      "RADAR_IA_GEMINI_TESTE": "true",
-      "RADAR_IA_GEMINI_PLANO_FREE": "true",
-      "RADAR_IA_GEMINI_FREE_ATE": "2026-12-29T00:00:00Z",
-      "RADAR_IA_CF_PLANO_FREE": "true",
-      "RADAR_IA_CF_FREE_ATE": "2026-12-29T00:00:00Z"
+      "RADAR_TESTE_ISOLADO": "true"
     },
     "durable_objects": {
       "bindings": [
@@ -69,7 +57,7 @@
     "ratelimits": [
       {
         "name": "RADAR_RATE_LIMIT",
-        "namespace_id": "481527194",
+        "namespace_id": "481527916",
         "simple": {
           "limit": 30,
           "period": 60
@@ -78,22 +66,6 @@
     ]
   },
   "observability": {
-    "enabled": true,
-    "logs": {
-      "enabled": true,
-      "invocation_logs": false
-    },
-    "redact_query_string": true
-  },
-  "ratelimits": [
-    {
-      "name": "RADAR_RATE_LIMIT",
-      "namespace_id": "481527193",
-      "simple": {
-        "limit": 30,
-        "period": 60
-      }
-    }
-  ]
+    "enabled": false
+  }
 }
-
