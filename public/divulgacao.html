@@ -3,6 +3,7 @@
 <title>Radar Divulgação</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#f3f6f3;color:#18382a}header{background:#133b2c;color:#fff;padding:24px 20px}header a{color:#b7e8c6;font-size:14px}h1{margin:14px 0 0;font-size:27px}h2{font-size:18px;margin:0 0 14px}main{max-width:960px;margin:auto;padding:20px}section,article{background:#fff;border:1px solid #dfe8df;border-radius:16px;padding:18px;margin-bottom:14px}label{font-size:14px;font-weight:600}input{display:block;padding:12px;width:100%;margin:8px 0;border:1px solid #b8c9be;border-radius:10px;font-size:16px}button{border:0;border-radius:10px;background:#187446;color:white;padding:12px 15px;font-weight:600;font-size:14px;cursor:pointer}button.secondary{background:#edf4ee;color:#19482e}button:disabled{opacity:.5}.buttons{display:flex;gap:8px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px} .stats section{margin:0}.stat{font-size:30px;font-weight:750}.muted{font-size:13px;color:#52695b}article h3{margin:0;font-size:17px}article .badge{font-size:12px;font-weight:650;color:#17673f;background:#e4f4e7;padding:5px 9px;border-radius:20px;display:inline-block;margin-top:8px}article p{white-space:pre-line;line-height:1.5}#aviso{min-height:22px;font-size:14px}#lista{margin-top:18px} @media(max-width:450px){main{padding:14px}.stats{gap:8px}.stats section{padding:12px}}
 #financeiro select{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid #b8c9be;border-radius:10px;font:inherit;background:#fff;color:#18382a}.fin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fin-card{background:#f3f7f3;border-radius:10px;padding:12px;min-width:0}.fin-card strong{display:block;font-size:clamp(16px,4vw,22px);overflow-wrap:anywhere}.fin-card small{color:#52695b}.fin-registro{overflow-wrap:anywhere}.fin-registro button{margin:5px 5px 0 0}.fin-status{min-height:20px}.fin-colunas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:480px){.fin-colunas{grid-template-columns:1fr}}
+.app-link{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;border-radius:10px;background:#187446;color:#fff;padding:12px 15px;font-weight:600;font-size:14px;cursor:pointer}.app-link.secondary{background:#edf4ee;color:#19482e}.app-link[aria-disabled="true"]{opacity:.5;cursor:default}.app-link:focus-visible{outline:3px solid #d99e23;outline-offset:2px}
 </style></head>
 <body><header><a href="/">← Radar Afiliados</a><a href="/privacidade.html" style="margin-left:12px">Privacidade</a><h1>Radar Divulgação</h1><p>Campanhas e acompanhamento do canal</p></header>
 <main><section><label for="chave">Chave do painel</label><input id="chave" type="password" autocomplete="off"><label for="codigoMfa">Código do autenticador (se ativado)</label><input id="codigoMfa" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button id="atualizar">Consultar campanhas</button><p id="aviso" role="status"></p></section>
@@ -18,7 +19,7 @@
 <div class="fin-colunas"><div><label for="finComissao">Comissão informada (R$)</label><input id="finComissao" inputmode="decimal" required placeholder="0,00"></div><div><label for="finVenda">Valor do item vendido (R$, opcional)</label><input id="finVenda" inputmode="decimal" placeholder="0,00"></div></div><label for="finPagamento">Data de pagamento (opcional, paga/estornada)</label><input id="finPagamento" type="date"><div id="finMotivoBox" hidden><label for="finMotivo">Motivo da correção (sem dados pessoais)</label><input id="finMotivo" maxlength="120"></div>
 <div class="buttons"><button id="finSalvar" type="submit">Salvar registro</button><button id="finCancelar" type="button" class="secondary">Limpar formulário</button></div></form>
 <h3>Registros por data da venda</h3><div id="finLista"></div><div class="buttons"><button id="finAnterior" type="button" class="secondary">Anterior</button><span id="finPagina" class="muted"></span><button id="finProxima" type="button" class="secondary">Próxima</button></div><div id="finHistorico"></div></div></section>
-<section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><p class="muted">WhatsApp: confira preço, disponibilidade e se a oferta já está no grupo. Abra o WhatsApp com a legenda pronta, selecione o grupo Radar de Ofertas | Brasil e confirme o envio. Para publicar com arte ou vídeo, baixe o arquivo, anexe no grupo e cole a legenda. O painel não envia mensagens nem confirma entregas.</p><div id="videoPreviaBox" hidden><h3>Reproduzir vídeo gerado</h3><video id="videoPrevia" controls playsinline preload="metadata" style="display:block;width:100%;max-width:340px;margin:12px auto;background:#111;border-radius:10px" aria-label="Prévia do vídeo gerado"></video><p id="videoPreviaEstado" role="status" class="muted"></p><a id="videoPreviaBaixar" class="secondary" download>Baixar arquivo do vídeo</a></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><details id="locucaoProduto"><summary>Locução em português</summary><p class="muted">O roteiro é automático. Ouça com uma voz brasileira instalada no aparelho. A prévia falada não é gravada no vídeo.</p><textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary">Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary">Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary">Copiar narração genérica</button></div><label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto">Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary">Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details><p class="muted">Vídeo vertical de 12 segundos. Escolha o modo silencioso, use um áudio local ou baixe o kit para gerar voz em um computador com Piper/FFmpeg. Arquivos não saem do aparelho; nada é publicado.</p></section>
+<section id="estudioProduto"><h2>Materiais de produtos</h2><p class="muted">Escolha uma oferta publicada e gere materiais no navegador, sem IA. Confira preço e disponibilidade antes de divulgar.</p><label for="produtoMaterial">Oferta</label><select id="produtoMaterial" style="width:100%;padding:12px;border:1px solid #b1c7ba;border-radius:8px;font:inherit"></select><p id="materialEstado" role="status" class="muted"></p><div id="acoesMaterial" class="buttons"></div><p class="muted">WhatsApp: confira preço, disponibilidade e se a oferta já está no grupo. Abra o WhatsApp comum com a legenda pronta, selecione o grupo Radar de Ofertas | Brasil e confirme o envio. Para publicar com arte ou vídeo, baixe o arquivo, anexe no grupo e cole a legenda. O painel não envia mensagens nem confirma entregas. Se o navegador não abrir o aplicativo escolhido, use o seletor do Android ou copie a legenda.</p><div id="videoPreviaBox" hidden><h3>Reproduzir vídeo gerado</h3><video id="videoPrevia" controls playsinline preload="metadata" style="display:block;width:100%;max-width:340px;margin:12px auto;background:#111;border-radius:10px" aria-label="Prévia do vídeo gerado"></video><p id="videoPreviaEstado" role="status" class="muted"></p><a id="videoPreviaBaixar" class="secondary" download>Baixar arquivo do vídeo</a></div><label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label><input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp"><textarea id="legendaMaterial" rows="5" readonly style="width:100%;font:inherit;padding:10px;resize:vertical" aria-label="Legenda pronta"></textarea><details id="locucaoProduto"><summary>Locução em português</summary><p class="muted">O roteiro é automático. Ouça com uma voz brasileira instalada no aparelho. A prévia falada não é gravada no vídeo.</p><textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary">Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary">Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary">Copiar narração genérica</button></div><label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto">Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary">Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details><p class="muted">Vídeo vertical de 12 segundos. Escolha o modo silencioso, use um áudio local ou baixe o kit para gerar voz em um computador com Piper/FFmpeg. Arquivos não saem do aparelho; nada é publicado.</p></section>
 <h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
 <script>
 let sessaoMfa='';
@@ -78,16 +79,50 @@ function legendaProduto(p){
  if(!produtoValido(p))throw Error('Oferta vencida. Consulte novamente.');
  return (emTeste()?'[PRÉVIA — NÃO PUBLICAR]\n':'')+'#Publicidade\n'+p.titulo+'\n'+p.loja+' • Confira o preço e a disponibilidade na loja.\n\n'+linkMaterial(p)+'\n\nPodemos receber comissão por compras elegíveis.';
 }
-// O seletor oficial recebe apenas texto; o usuário escolhe o destinatário e envia.
-function abrirWhatsApp(texto){
+// Mesmo direcionamento validado no painel móvel, sem API e sem envio automático.
+const appsWhatsApp=Object.freeze({comum:'com.whatsapp',business:'com.whatsapp.w4b'});
+function validarTextoWhatsApp(texto){
  if(emTeste())throw Error('PRÉVIA — compartilhamento externo desativado.');
  if(typeof texto!=='string'||!texto.trim())throw Error('Não há legenda disponível.');
- const url='https://wa.me/?text='+encodeURIComponent(texto);
- window.open(url,'_blank','noopener,noreferrer');
+ return texto;
 }
-function compartilharProdutoWhatsApp(p){
- abrirWhatsApp(legendaProduto(p));
- el('materialEstado').textContent='Selecione o grupo Radar de Ofertas | Brasil e revise a mensagem no WhatsApp antes de enviar. Nenhuma publicação foi registrada.';
+function linkWhatsApp(texto,app='comum'){
+ validarTextoWhatsApp(texto);
+ if(!Object.hasOwn(appsWhatsApp,app))throw Error('Aplicativo inválido.');
+ const fallback=origemOficial+'/divulgacao?whatsapp_fallback=1';
+ return 'intent://send?text='+encodeURIComponent(texto)+'#Intent;scheme=whatsapp;package='+appsWhatsApp[app]+';S.browser_fallback_url='+encodeURIComponent(fallback)+';end';
+}
+async function escolherWhatsApp(texto){
+ validarTextoWhatsApp(texto);
+ if(typeof navigator==='undefined'||typeof navigator.share!=='function')throw Error('Seletor indisponível. Copie a legenda e abra o WhatsApp comum.');
+ await navigator.share({text:texto});
+}
+function acoesWhatsApp(container,obterTexto,statusId,bloqueado=false){
+ const desativado=emTeste()||bloqueado;
+ const aviso='Escolha o grupo Radar de Ofertas | Brasil ou outro destino autorizado e revise antes de enviar. Nenhuma publicação foi registrada.';
+ for(const [app,nome] of [['comum','Abrir WhatsApp comum'],['business','Abrir WhatsApp Business']]){
+  const a=elemento('a',nome,app==='comum'?'app-link':'app-link secondary');
+  if(desativado){a.ariaDisabled='true';}
+  else{a.href=linkWhatsApp(obterTexto(),app);a.rel='noreferrer';}
+  a.onclick=e=>{
+   try{
+    if(bloqueado)throw Error('Aguarde a geração do material.');
+    a.href=linkWhatsApp(obterTexto(),app);
+    el(statusId).textContent=aviso;
+   }catch(err){e.preventDefault();el(statusId).textContent=err.message;}
+  };
+  container.append(a);
+ }
+ const btn=elemento('button','Escolher aplicativo pelo Android','secondary');
+ btn.type='button';btn.disabled=desativado;
+ btn.onclick=async()=>{
+  try{
+   if(bloqueado)throw Error('Aguarde a geração do material.');
+   await escolherWhatsApp(obterTexto());
+   el(statusId).textContent=aviso;
+  }catch(err){el(statusId).textContent=err?.name==='AbortError'?'Compartilhamento cancelado.':err.message;}
+ };
+ container.append(btn);
 }
 function limparFoto(){
  versaoFoto++;if(fotoMaterial)fotoMaterial.close();fotoMaterial=null;el('fotoMaterial').value='';
@@ -103,17 +138,17 @@ function atualizarMaterial(){
  for(const [nome,fn] of [
   ['Copiar legenda',()=>copiar(legendaProduto(p))],
   ['Copiar link',()=>{legendaProduto(p);copiar(linkMaterial(p))}],
-  ['Abrir WhatsApp com legenda',()=>compartilharProdutoWhatsApp(p)],
   ['Baixar arte 1:1',()=>baixarArteProduto(p,false)],
   ['Baixar arte 9:16',()=>baixarArteProduto(p,true)],
   ['Gerar vídeo silencioso 12 s',()=>baixarVideoProduto(p)],
   ['Baixar kit para voz offline',()=>baixarKitOffline(p)]
  ]){
   const btn=elemento('button',nome,'secondary');
-  btn.disabled=gerandoVideo||(nome==='Abrir WhatsApp com legenda'&&emTeste());
+  btn.disabled=gerandoVideo;
   btn.onclick=async()=>{try{await fn()}catch(e){el('materialEstado').textContent=e.message}};
   el('acoesMaterial').append(btn);
  }
+ acoesWhatsApp(el('acoesMaterial'),()=>legendaProduto(p),'materialEstado',gerandoVideo);
 }
 function limparPreviaVideo(){
  const v=el('videoPrevia'),box=el('videoPreviaBox'),a=el('videoPreviaBaixar');
@@ -516,16 +551,18 @@ function render(data){
   const a=elemento('article','');a.append(elemento('h3',c.canal+' · '+c.acao),elemento('span',c.cliques+' acesso(s)','badge'),elemento('p',c.publico,'muted'),elemento('p',c.chamada));
   const b=elemento('div','','buttons');
   const acoes=[['Copiar texto',()=>copiar(texto)],['Copiar texto curto',()=>copiar(textoCampanha(c,url,'curto'))],['Copiar link',()=>copiar(url)],['Baixar arte quadrada',()=>arte(c,url)]];
-  if(c.canal==='WhatsApp')acoes.push(['Abrir WhatsApp',()=>{abrirWhatsApp(texto);el('aviso').textContent='Escolha o grupo ou destino autorizado e confirme no WhatsApp. Nenhuma publicação foi registrada.'}]);
   if(formaVertical(c))acoes.push(['Baixar arte vertical',()=>arte(c,url,true)]);
   if(['Instagram','TikTok'].includes(c.canal))acoes.push(['Copiar roteiro de 15 s',()=>copiar(textoCampanha(c,url,'roteiro'))]);
   for(const [nome,fn] of acoes){
-    const btn=elemento('button',nome,'secondary');btn.disabled=nome==='Abrir WhatsApp'&&emTeste();btn.onclick=()=>{try{fn()}catch(e){el('aviso').textContent='Não foi possível concluir: '+e.message}};b.append(btn);
-  }a.append(b);el('lista').append(a);
+    const btn=elemento('button',nome,'secondary');btn.onclick=()=>{try{fn()}catch(e){el('aviso').textContent='Não foi possível concluir: '+e.message}};b.append(btn);
+  }
+  if(c.canal==='WhatsApp')acoesWhatsApp(b,()=>texto,'aviso');
+  a.append(b);el('lista').append(a);
  }
  el('ambiente').textContent=location.origin==='https://radar-afiliados.rmaciel277.workers.dev'?'Links oficiais de divulgação. Use o formato da rede que você escolheu.':'AMBIENTE DE TESTE — não compartilhe estes links publicamente.';
  el('dados').hidden=false;
 }
+if(typeof location!=='undefined'&&typeof location.search==='string'&&new URLSearchParams(location.search).has('whatsapp_fallback'))el('aviso').textContent='Não foi possível abrir o aplicativo diretamente. Consulte as campanhas e use o seletor do Android ou copie a legenda.';
 el('atualizar').onclick=async()=>{el('atualizar').disabled=true;el('aviso').textContent='Consultando…';try{
  const r=await chamarAdmin('/api/divulgacao',{cache:'no-store'});
  if(!r.ok)throw Error([401,429].includes(r.status)?await r.text():'Painel indisponível.');
