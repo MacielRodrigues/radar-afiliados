@@ -108,3 +108,24 @@ test('CSP autoriza apenas mídia blob no painel de divulgação; segurança rest
  }
  assert.doesNotMatch(reforcarResposta(new Response(''),'/').headers.get('Content-Security-Policy'),/media-src/);
 });
+test('preço registrado e desconto validado: sem arredondamento para cima, parcelamento ou cupom omitido',()=>{
+ const {ctx,frames}=ambiente();
+ const p={...produto,preco:'Por R$ 19,90',anterior:'De R$ 39,80',desconto:'50% OFF'};
+ const d=ctx.precoMaterial(p);assert.match(d.atual,/19,90/);assert.equal(d.desconto,50);
+ assert.equal(ctx.precoMaterial({...p,desconto:'90% OFF'}).desconto,null);
+ assert.equal(ctx.precoMaterial({...p,anterior:'De R$ 19,00'}).desconto,null);
+ for(const preco of ['R$ 19,90 no Pix','A partir de R$ 19,90','R$ 19,90 com cupom','10x R$ 19,90','R$ 0,00','garantia'])assert.equal(ctx.precoMaterial({...p,preco}),null);
+ ctx.baixarArteProduto(p,true);assert(frames.includes('PREÇO REGISTRADO NA OFERTA'));assert(frames.includes('-50%'));
+});
+test('foto original limitada à URL oficial revisada e sem credenciais, query ou outras origens',()=>{
+ const {ctx}=ambiente();const foto='https://http2.mlstatic.com/D_NQ_NP_123-ABC.jpg';
+ assert.equal(ctx.fotoOriginalPermitida({...produto,foto}),foto);
+ for(const f of ['http://http2.mlstatic.com/D_NQ_NP_123.jpg','https://evil.invalid/D_NQ_NP_123.jpg','https://http2.mlstatic.com/D_NQ_NP_123.jpg?q=1','https://user@http2.mlstatic.com/D_NQ_NP_123.jpg','https://http2.mlstatic.com/outro.gif'])assert.equal(ctx.fotoOriginalPermitida({...produto,foto:f}),null);
+});
+test('ritmo conversado e escolha de voz local, sem voz online',()=>{
+ const falas=[];const vozes=[{voiceURI:'a',lang:'pt-BR',localService:true,name:'A'},{voiceURI:'b',lang:'pt-BR',localService:true,name:'B'},{voiceURI:'c',lang:'pt-BR',localService:false,name:'C'}];
+ class U{constructor(t){this.text=t}}
+ const {ctx,elems}=ambiente({speechSynthesis:{getVoices:()=>vozes,speak:u=>falas.push(u),cancel(){}},SpeechSynthesisUtterance:U});
+ ctx.atualizarVozesLocais();elems.vozLocalMaterial.value='b';ctx.document.getElementById('ritmoLocalMaterial').value='0.9';ctx.ouvirRoteiro(produto);assert.equal(falas[0].voice,vozes[1]);assert.equal(falas[0].rate,.9);
+ elems.vozLocalMaterial.value='c';ctx.ouvirRoteiro(produto);assert.equal(falas[1].voice,vozes[0]);
+});

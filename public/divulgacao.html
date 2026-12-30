@@ -20,8 +20,11 @@
 <div id="acoesMaterial" class="buttons"></div>
 <label for="fotoMaterial">Foto autorizada do produto (opcional, JPG/PNG/WebP até 8 MB)</label>
 <input type="file" id="fotoMaterial" accept="image/jpeg,image/png,image/webp" disabled>
+<div class="buttons"><button type="button" id="fotoOriginalMaterial" class="secondary" disabled>Usar foto original autorizada</button><button type="button" id="limparFotoMaterial" class="secondary" disabled>Remover foto</button></div>
+<p class="muted" id="estadoFotoMaterial" role="status"></p>
 <div id="videoPreviaBox" hidden><h3>Prévia do vídeo</h3><video id="videoPrevia" controls playsinline preload="metadata" style="display:block;width:100%;max-width:340px;margin:12px auto;background:#111;border-radius:10px" aria-label="Prévia do vídeo gerado"></video><p id="videoPreviaEstado" role="status" class="muted"></p><a id="videoPreviaBaixar" class="app-link secondary" download>Baixar arquivo do vídeo</a></div>
 <details id="locucaoProduto"><summary>Roteiro e locução</summary><p class="muted">O roteiro é preparado automaticamente. A voz brasileira do aparelho, quando disponível, serve apenas para ouvir a prévia. Para exportar a narração, carregue um áudio autorizado.</p>
+<div class="buttons"><label for="vozLocalMaterial">Voz pt-BR instalada</label><select id="vozLocalMaterial" style="max-width:100%;padding:8px" disabled><option value="">Automática</option></select><label for="ritmoLocalMaterial">Ritmo</label><select id="ritmoLocalMaterial" style="padding:8px" disabled><option value="0.97">Conversado</option><option value="1.05">Dinâmico</option><option value="0.9">Calmo</option></select></div>
 <textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary" disabled>Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary" disabled>Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary" disabled>Copiar narração genérica</button></div>
 <label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" disabled><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto" disabled>Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary" disabled>Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details>
 <p class="muted">Vídeo vertical de 12 segundos (MP4 ou WebM, conforme o navegador). Revise o resultado e cole a legenda da oferta ao publicar. Confira novamente o preço e a disponibilidade na loja. No Instagram, use o link em um local permitido pela plataforma. Nada é publicado automaticamente.</p></section><h2>Campanhas</h2><p class="muted" id="ambiente"></p><p class="muted">Escolha a campanha, copie a mensagem e use o link correspondente. Publique somente em perfis próprios ou com autorização. Não há envio automático para redes sociais.</p><div id="lista"></div></div></main>
@@ -188,7 +191,7 @@ function produtoValido(p){try{legendaWhatsAppProduto(p);return true;}catch{retur
 function legendaProduto(p){return legendaWhatsAppProduto(p)}
 function nomeMaterial(p){return 'radar-oferta-'+String(new URL(p.link).pathname).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,48)}
 function limparFoto(){
- versaoFoto++;if(fotoMaterial)fotoMaterial.close();fotoMaterial=null;el('fotoMaterial').value='';
+ versaoFoto++;if(fotoMaterial)fotoMaterial.close();fotoMaterial=null;el('fotoMaterial').value='';el('estadoFotoMaterial').textContent='';
 }
 function produtoAtual(){const i=el('ofertaWhatsApp').value;return i===''?null:ofertasWhatsApp[Number(i)]||null}
 function atualizarMaterial(){
@@ -196,6 +199,8 @@ function atualizarMaterial(){
  el('materialEstado').textContent=valido?(emTeste()?'PRÉVIA — não publique os materiais.':'Oferta disponível no catálogo. Revise antes de divulgar.'):'Nenhuma oferta válida. Consulte novamente.';
  el('acoesMaterial').replaceChildren();
  el('fotoMaterial').disabled=!valido||gerandoVideo;
+ el('fotoOriginalMaterial').disabled=!valido||gerandoVideo||emTeste()||!fotoOriginalPermitida(p);
+ el('limparFotoMaterial').disabled=!valido||gerandoVideo||!fotoMaterial;
  atualizarLocucao(p);
  if(!valido)return;
  for(const [nome,fn] of [
@@ -251,35 +256,84 @@ function linhaAjustada(g,texto,max,limite,fonte){
  if(linha)linhas.push(linha);
  return linhas.length<=limite?linhas:null;
 }
-function desenharProduto(canvas,p,foto=null,etapa=0){
+// Campos só existem no catálogo quando a publicação revisada tinha metadados válidos.
+// Preço histórico; sem alegar preço ao vivo. Não extrair valores de textos ambíguos, parcelados ou cupons.
+function centavosMaterial(valor,prefixo=''){
+ if(typeof valor!=='string')return null;
+ const re=prefixo==='anterior'?/^(?:de\s+)?R\$\s*((?:\d{1,3}(?:\.\d{3})+|\d{1,9}),\d{2})$/i:/^(?:por\s+)?R\$\s*((?:\d{1,3}(?:\.\d{3})+|\d{1,9}),\d{2})$/i;
+ const m=valor.trim().match(re);if(!m)return null;
+ const c=Number(m[1].replace(/\./g,'').replace(',',''));
+ return Number.isSafeInteger(c)&&c>0?c:null;
+}
+function precoMaterial(p){
+ const atual=centavosMaterial(p?.preco),anterior=centavosMaterial(p?.anterior,'anterior');
+ if(!atual)return null;
+ const moeda=c=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(c/100);
+ const pct=typeof p.desconto==='string'?p.desconto.trim().match(/^(\d{1,2})\s*%\s*(?:OFF|de desconto)?$/i):null;
+ const calculado=anterior&&anterior>atual?Math.floor((anterior-atual)*100/anterior):0;
+ // Só exibir redução quando o valor informado coincide com redução aritmética conservadora.
+ const desconto=pct&&Number(pct[1])===calculado&&calculado>0?calculado:null;
+ return {atual:moeda(atual),anterior:desconto?moeda(anterior):null,desconto};
+}
+function tituloMaterial(g,titulo,x,y,max,limite,tamanho){
+ let linhas=null;
+ while(tamanho>=26&&!(linhas=linhaAjustada(g,titulo,max,limite,tamanho)))tamanho-=3;
+ if(!linhas){tamanho=26;linhas=(linhaAjustada(g,titulo,max,260,tamanho)||['Confira o produto na legenda']).slice(0,limite);linhas[limite-1]='Veja o título na legenda';}
+ g.fillStyle='#fff';g.font='800 '+tamanho+'px system-ui';linhas.forEach((l,i)=>g.fillText(l,x,y+i*tamanho*1.12,max));
+}
+function desenharProduto(canvas,p,foto=null,etapa=0,tempo=0){
  const g=canvas.getContext('2d');if(!g)throw Error('Canvas indisponível.');
  const W=canvas.width,H=canvas.height,s=W/1080,vertical=H>W;
+ const preco=precoMaterial(p);
  g.save();g.scale(s,s);const h=H/s;
  try{
   g.fillStyle='#103e31';g.fillRect(0,0,1080,h);
-  g.fillStyle='#c7f292';g.fillRect(76,vertical?218:68,100,12);
-  g.font='700 37px system-ui';g.fillText('RADAR OFERTAS BRASIL',76,vertical?300:132,928);
-  g.fillStyle='#b8d8ca';g.font='500 30px system-ui';g.fillText((p.loja||'Loja')+' · '+(p.categoria||'Oferta'),76,vertical?365:192,928);
-  const y=vertical?445:258,limite=vertical?(foto?6:7):5,max=foto&&!vertical?510:928;
-  let tamanho=foto?65:87,linhas=null;
-  while(tamanho>=25&&!(linhas=linhaAjustada(g,p.titulo,max,limite,tamanho)))tamanho-=3;
-  if(!linhas){tamanho=25;linhas=(linhaAjustada(g,p.titulo,max,260,tamanho)||['Confira o título na legenda']).slice(0,limite);linhas[limite-1]='Confira o título na legenda';}
-  g.font='800 '+tamanho+'px system-ui';g.fillStyle='#fff';
-  linhas.forEach((l,i)=>g.fillText(l,76,y+i*tamanho*1.16,max));
+  g.fillStyle='#d5f99d';g.fillRect(68,vertical?188:62,80,10);
+  g.font='800 38px system-ui';g.fillText('RADAR OFERTAS BRASIL',68,vertical?258:122,944);
+  g.fillStyle='#b9dace';g.font='500 30px system-ui';g.fillText((p.loja||'Loja')+' · '+(p.categoria||'Oferta'),68,vertical?315:180,944);
+  const tituloMax=vertical?944:foto?510:944;
+  tituloMaterial(g,p.titulo,68,vertical?392:255,tituloMax,vertical?3:foto?4:4,vertical?72:foto?62:77);
   if(foto){
-   const bx=vertical?76:620,by=vertical?950:240,bw=vertical?928:384,bh=vertical?470:460;
-   const r=Math.min(bw/foto.width,bh/foto.height);
+   // A fotografia permanece íntegra: contain, leve movimento contínuo, sem cortes.
+   const bx=vertical?68:620,by=vertical?600:225,bw=vertical?944:392,bh=vertical?610:473;
+   const zoom=tempo>0?0.94+0.055*Math.sin(Math.min(12000,tempo)/12000*Math.PI):0.96;
+   const r=Math.min(bw/foto.width,bh/foto.height)*zoom;
    g.fillStyle='#fff';g.fillRect(bx,by,bw,bh);
    g.drawImage(foto,bx+(bw-foto.width*r)/2,by+(bh-foto.height*r)/2,foto.width*r,foto.height*r);
+  }else if(vertical){
+   g.fillStyle='#215540';g.fillRect(68,600,944,398);
+   g.fillStyle='#d5f99d';g.font='700 48px system-ui';g.fillText('Confira o produto na loja',112,790,856);
+   g.fillStyle='#b9dace';g.font='500 32px system-ui';g.fillText('A foto pode ser acrescentada antes de divulgar.',112,850,856);
   }
-  if(!foto&&vertical){g.fillStyle='#b8d8ca';g.font='500 39px system-ui';g.fillText('Confira os detalhes na loja',76,1205,928);}
-  const cta=vertical?1500:760;
-  g.fillStyle='#c7f292';g.fillRect(76,cta,928,112);
+  const py=vertical?1270:foto?575:580;
+  if(preco){
+   g.fillStyle='#d5f99d';g.font='700 28px system-ui';g.fillText('PREÇO REGISTRADO NA OFERTA',68,py,vertical?944:foto?510:944);
+   g.fillStyle='#fff';g.font='800 '+(vertical?96:foto?65:78)+'px system-ui';g.fillText(preco.atual,68,py+(vertical?94:72),vertical?944:foto?510:944);
+   if(preco.desconto){
+    const lx=68,ly=vertical?py+153:py+118;
+    g.font='500 30px system-ui';g.fillStyle='#b9dace';g.fillText('De '+preco.anterior,lx,ly,vertical?550:foto?490:340);
+    if(vertical||!foto){
+     const bx=vertical?700:780,by=vertical?py+112:py+75;
+     g.fillStyle='#d5f99d';g.fillRect(bx,by,312-(vertical?0:80),58);
+     g.fillStyle='#103e31';g.font='800 34px system-ui';g.fillText('-'+preco.desconto+'%',bx+22,by+40,270);
+    }
+    else{g.fillStyle='#d5f99d';g.font='800 28px system-ui';g.fillText('-'+preco.desconto+'%',68,py+151,485);}
+   }
+  }else{
+   g.fillStyle='#d5f99d';g.font='800 '+(vertical?56:40)+'px system-ui';g.fillText('Consulte o preço na loja',68,vertical?1350:690,vertical?944:foto?510:944);
+  }
+  const cta=vertical?1510:792;
+  g.fillStyle='#d5f99d';g.fillRect(68,cta,944,100);
+  // Transição suave somente no CTA. Todas as informações importantes ficam estáticas.
+  const transicao=tempo>0?Math.min(1,(tempo%4000)/280):1;
+  g.globalAlpha=0.72+0.28*transicao;
   g.fillStyle='#103e31';g.font='800 43px system-ui';
-  g.fillText(['Confira esta oferta','Consulte preço e disponibilidade','Acesse o link da legenda'][etapa%3],104,cta+73,870);
-  g.fillStyle='#fff';g.font='500 30px system-ui';g.fillText('Acesse o link que acompanha o anúncio',76,cta+170,928);
-  g.font='500 25px system-ui';g.fillText('Publicidade • Podemos receber comissão',76,vertical?1740:1010,928);
-  if(emTeste()){g.fillStyle='#ffe6a1';g.font='800 36px system-ui';g.fillText('PRÉVIA — NÃO PUBLICAR',76,vertical?1830:1055,928);}
+  g.fillText(['Confira esta oferta','Consulte preço e disponibilidade','Acesse o link da legenda'][etapa%3],96,cta+65+(1-transicao)*8,880);
+  g.globalAlpha=1;
+  g.fillStyle='#fff';g.font='500 30px system-ui';g.fillText('Acesse o link que acompanha o anúncio',68,cta+151,944);
+  g.font='500 25px system-ui';g.fillText('Publicidade • Podemos receber comissão',68,vertical?1710:1000,944);
+  if(tempo>0){g.fillStyle='#477e58';g.fillRect(68,vertical?1738:1020,944,5);g.fillStyle='#d5f99d';g.fillRect(68,vertical?1738:1020,944*Math.min(1,tempo/12000),5);}
+  if(emTeste()){g.fillStyle='#ffe6a1';g.font='800 34px system-ui';g.fillText('PRÉVIA — NÃO PUBLICAR',68,vertical?1800:1062,944);}
  }finally{g.restore()}
 }
 function downloadMaterial(url,nome){const a=document.createElement('a');a.download=nome;a.href=url;a.click()}
@@ -295,7 +349,7 @@ async function baixarVideoProduto(p,comAudio=false){
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
  if(typeof MediaRecorder==='undefined'||typeof canvas.captureStream!=='function')throw Error('Gravação de vídeo não suportada. Use as artes e a legenda.');
  const buffer=comAudio?audioParaProduto(p):null;
- const mime=(comAudio?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm']:['video/mp4','video/webm;codecs=vp8','video/webm']).find(x=>MediaRecorder.isTypeSupported(x));
+ const mime=(comAudio?['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp8','video/webm']).find(x=>MediaRecorder.isTypeSupported(x));
  if(!mime)throw Error('Formato de vídeo indisponível neste navegador.');
  gerandoVideo=true;atualizarMaterial();el('ofertaWhatsApp').disabled=true;el('fotoMaterial').disabled=true;
  let stream,rec,intervalo,limite,foto=null,mix=null;
@@ -320,10 +374,10 @@ async function baixarVideoProduto(p,comAudio=false){
      if(typeof document.hidden==='boolean'&&document.hidden)throw Error('Mantenha a aba aberta durante a gravação.');
      const ms=performance.now()-inicio;
      if(ms>=12000){clearInterval(intervalo);if(rec.state!=='inactive')rec.stop();return}
-     desenharProduto(canvas,p,foto,Math.min(2,Math.floor(ms/4000)));
+     desenharProduto(canvas,p,foto,Math.min(2,Math.floor(ms/4000)),ms);
      el('materialEstado').textContent='Gerando vídeo: '+Math.min(99,Math.floor(ms/120))+'%';
     }catch(e){reject(e)}
-   },100);
+   },50);
    limite=setTimeout(()=>reject(Error('Tempo de gravação excedido. Mantenha a aba aberta.')),18000);
   });
   if(produtoAtual()!==p)throw Error('Seleção alterada. Gere o vídeo novamente.');
@@ -342,6 +396,28 @@ async function baixarVideoProduto(p,comAudio=false){
   if(status==='Vídeo gerado. Reproduza e baixe o arquivo antes de publicar.')el('materialEstado').textContent=status;
  }
 }
+function fotoOriginalPermitida(p){
+ try{const u=new URL(p.foto);return u.protocol==='https:'&&u.hostname==='http2.mlstatic.com'&&!u.username&&!u.password&&!u.port&&!u.search&&!u.hash&&/^\/D_[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}
+}
+el('limparFotoMaterial').onclick=()=>{limparFoto();atualizarMaterial()};
+el('fotoOriginalMaterial').onclick=async()=>{
+ const p=produtoAtual(),url=fotoOriginalPermitida(p);
+ if(emTeste()||!produtoValido(p)||!url||gerandoVideo)return;
+ if(!confirm('Confirma que tem autorização para usar esta imagem na divulgação?'))return;
+ limparFoto();const versao=versaoFoto;
+ el('fotoOriginalMaterial').disabled=true;el('estadoFotoMaterial').textContent='Carregando imagem da loja…';
+ let bitmap,timer;
+ try{
+  const img=new Image();img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('A loja bloqueou a leitura da imagem. Use um arquivo autorizado.'));timer=setTimeout(()=>reject(Error('Tempo excedido. Use um arquivo autorizado.')),10000);img.src=url;});
+  if(versao!==versaoFoto||produtoAtual()!==p||gerandoVideo)return;
+  if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>24000000)throw Error('Dimensões da imagem indisponíveis.');
+  bitmap=await createImageBitmap(img);
+  if(versao!==versaoFoto||produtoAtual()!==p||gerandoVideo){bitmap.close();return;}
+  fotoMaterial=bitmap;el('estadoFotoMaterial').textContent='Foto original carregada localmente.';
+ }catch(e){if(versao===versaoFoto)el('estadoFotoMaterial').textContent=e.message;}
+ finally{clearTimeout(timer);atualizarMaterial();}
+};
 el('fotoMaterial').onchange=async()=>{
  const arquivo=el('fotoMaterial').files?.[0];if(fotoMaterial)fotoMaterial.close();fotoMaterial=null;const versao=++versaoFoto;
  if(!arquivo)return;
@@ -350,22 +426,34 @@ el('fotoMaterial').onchange=async()=>{
   const foto=await createImageBitmap(arquivo);
   if(versao!==versaoFoto){foto.close();return}
   if(!foto.width||!foto.height||foto.width*foto.height>24000000){foto.close();throw Error('Imagem muito grande. Use uma foto menor.')}
-  fotoMaterial=foto;el('materialEstado').textContent='Foto local carregada. Use somente se tiver autorização.';
+  fotoMaterial=foto;el('estadoFotoMaterial').textContent='Foto local carregada. Use somente se tiver autorização.';el('materialEstado').textContent='Foto local carregada. Use somente se tiver autorização.';el('limparFotoMaterial').disabled=false;
  }catch(e){if(versao===versaoFoto){el('fotoMaterial').value='';el('materialEstado').textContent=e.message}}
 };
 
 let audioLocucao=null,versaoAudio=0,vozAtiva=null;
-const roteiroGeral='Publicidade. Confira esta oferta no Radar Ofertas Brasil. Consulte o preço e a disponibilidade na loja. Podemos receber comissão.';
+const roteiroGeral='Publicidade. Olha essa oferta do Radar Ofertas Brasil! Confira o preço na loja. Podemos receber comissão.';
 function roteiroProduto(p){
  if(!produtoValido(p))throw Error('Oferta vencida. Consulte novamente.');
  const nome=p.titulo.replace(/[\u0000-\u001f]/g,' ').trim();
  const curto=nome.length<=45&&nome.split(/\s+/).length<=6;
- return curto?'Publicidade. Confira '+nome+'. Veja o preço na loja. Podemos receber comissão.':roteiroGeral;
+ return curto?'Publicidade. Olha só: '+nome+'. Confira o preço na loja. Podemos receber comissão.':roteiroGeral;
+}
+function vozesBrasileirasLocais(){
+ if(typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined')return [];
+ return speechSynthesis.getVoices().filter(v=>v.localService===true&&String(v.lang).replace('_','-').toLowerCase()==='pt-br');
 }
 function vozBrasileiraLocal(){
- if(typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined')return null;
- return speechSynthesis.getVoices().find(v=>v.localService===true&&String(v.lang).replace('_','-').toLowerCase()==='pt-br')||null;
+ const vozes=vozesBrasileirasLocais(),preferida=el('vozLocalMaterial').value;
+ return vozes.find(v=>v.voiceURI===preferida)||vozes.find(v=>v.default)||vozes[0]||null;
 }
+function atualizarVozesLocais(){
+ const sel=el('vozLocalMaterial'),atual=sel.value,vozes=vozesBrasileirasLocais();
+ const auto=elemento('option','Automática');auto.value='';
+ sel.replaceChildren(auto,...vozes.map(v=>{const o=elemento('option',v.name||'Voz pt-BR');o.value=v.voiceURI||'';return o;}));
+ sel.value=vozes.some(v=>v.voiceURI===atual)?atual:'';
+}
+if(typeof speechSynthesis!=='undefined')speechSynthesis.addEventListener?.('voiceschanged',atualizarVozesLocais);
+
 function pararVozLocal(){
  if(vozAtiva&&typeof speechSynthesis!=='undefined'){vozAtiva=null;speechSynthesis.cancel();}
 }
@@ -373,7 +461,7 @@ function ouvirRoteiro(p){
  const texto=roteiroProduto(p),voz=vozBrasileiraLocal();
  if(!voz)throw Error('Nenhuma voz pt-BR local disponível. Use o roteiro com um áudio autorizado; nenhuma voz online será acionada.');
  pararVozLocal();
- const u=new SpeechSynthesisUtterance(texto);u.voice=voz;u.lang='pt-BR';u.rate=1.08;
+ const u=new SpeechSynthesisUtterance(texto);u.voice=voz;u.lang='pt-BR';u.rate=[0.9,0.97,1.05].includes(Number(el('ritmoLocalMaterial').value))?Number(el('ritmoLocalMaterial').value):0.97;
  vozAtiva=u;
  u.onend=()=>{if(vozAtiva===u){vozAtiva=null;el('estadoLocucao').textContent='Prévia concluída. A voz nativa não foi exportada.'}};
  u.onerror=()=>{if(vozAtiva===u){vozAtiva=null;el('estadoLocucao').textContent='Não foi possível tocar a voz local.'}};
@@ -387,8 +475,8 @@ function audioParaProduto(p){
 }
 function atualizarLocucao(p){
  const valido=produtoValido(p);
- el('roteiroLocucao').value=valido?roteiroProduto(p):'';
- for(const id of ['ouvirLocucao','copiarLocucao','copiarLocucaoGeral','audioLocucao','reusarLocucao','limparLocucao'])el(id).disabled=!valido||gerandoVideo;
+ el('roteiroLocucao').value=valido?roteiroProduto(p):'';if(valido)atualizarVozesLocais();
+ for(const id of ['ouvirLocucao','copiarLocucao','copiarLocucaoGeral','audioLocucao','reusarLocucao','limparLocucao','vozLocalMaterial','ritmoLocalMaterial'])el(id).disabled=!valido||gerandoVideo;
  el('videoLocucao').disabled=!valido||gerandoVideo||!audioLocucao||(!el('reusarLocucao').checked&&audioLocucao.link!==p.link);
 }
 function limparAudioLocucao(){

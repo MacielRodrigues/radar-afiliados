@@ -122,3 +122,14 @@ Base: main v1.4.14, commit 61e0626c9b3ced86c03954f248cfdbcad6021cd9. Reaproveita
 - Verificação executada: `node --test teste-*.mjs teste.mjs` (inclui os testes novos do estúdio; Canvas, navegador, MediaRecorder e AudioContext simulados). 
 - Verificação real pendente: `node verificar-materiais-navegador.mjs`, requer Playwright, Chromium, FFprobe e FFmpeg locais. A tentativa não iniciou o Chromium: o wrapper existe, mas o binário do navegador está ausente. O teste reproduzível intercepta toda rede, usa dados fictícios, verifica dimensões de PNG, faixas de vídeo e áudio decodificadas. Não foi validado em Android real. Não considerar o estúdio homologado em produção antes da verificação.
 - Próximo passo: testar geração e reprodução no navegador/Android, com dados fictícios e sem envio, e solicitar autorização específica antes de promover a candidata.
+
+### v1.4.16 — candidata: anúncios com destaque de foto e preço
+
+Base: v1.4.15 (073f85c316769f6e135cc17f37e1469f2ba413ea), validada no Android em modo fictício. Mantém geração local de PNG e vídeo, seleção autenticada, links, compartilhamento manual e gravação de áudio aprovado. Nada em produção.
+
+- Novo layout de artes quadradas e verticais: título, fotografia íntegra (sem recorte), preço registrado, CTA, transparência comercial. Vídeos de 12 s usam leve movimento da imagem e transição do CTA, sem ocultar informações essenciais.
+- Preço somente quando o campo revisado contém um valor monetário inequívoco. Desconto somente se a redução inteira conservadora coincide com o informado e preço anterior válido. Valores condicionais, parcelados, cupom ou divergência não são simplificados. Não consulta preço ao vivo: revisar na loja antes de publicar.
+- Foto original: ação explícita e confirmação de autorização do operador. URL rigorosamente limitada ao CDN oficial já usado pelo catálogo, CORS anônimo e referrer ausente, sem proxy. Se a loja bloquear o acesso, utilizar arquivo local autorizado. CSP só acrescenta img-src do host oficial nesse painel. Nenhuma foto/áudio local é enviado.
+- Roteiros mais curtos e conversados; seleção de vozes instaladas pt-BR e três ritmos de prévia. Nenhuma voz online é chamada. A voz nativa continua sendo prévia, não exportação de voz neural automática. O vídeo aceita gravação autorizada local. Naturalidade depende do motor instalado e precisa de avaliação auditiva.
+- Preferência por H.264 quando suportado; MP4/WebM de reserva segundo navegador, sem garantia de aceitação em todas as redes.
+- Configuração, flags, cron, banco e segurança de autenticação preservados. Não publicar nem promover sem autorização.
