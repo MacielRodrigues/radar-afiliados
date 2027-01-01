@@ -133,3 +133,12 @@ Base: v1.4.15 (073f85c316769f6e135cc17f37e1469f2ba413ea), validada no Android em
 - Roteiros mais curtos e conversados; seleção de vozes instaladas pt-BR e três ritmos de prévia. Nenhuma voz online é chamada. A voz nativa continua sendo prévia, não exportação de voz neural automática. O vídeo aceita gravação autorizada local. Naturalidade depende do motor instalado e precisa de avaliação auditiva.
 - Preferência por H.264 quando suportado; MP4/WebM de reserva segundo navegador, sem garantia de aceitação em todas as redes.
 - Configuração, flags, cron, banco e segurança de autenticação preservados. Não publicar nem promover sem autorização.
+
+## Candidata isolada — locução neural offline
+Reaproveita o estúdio v1.4.16 e o exportador local preservado na homologação.
+Novo pedido de voz JSON sem credenciais, com validade e indicação de prévia.
+O novo utilitário radar_voz.py usa Piper instalado localmente (sem downloads
+automáticos) e FFmpeg, com três ritmos, verificação de duração e WAV pronto
+para importar no estúdio. Não há síntese neural direta no navegador Android.
+Nenhuma alteração de cron, Workers, flags, fila, Telegram, Shopee ou WhatsApp.
+Ver midia-local/README.md. Sem deploy; teste de modelo neural real pendente.

@@ -23,7 +23,7 @@
 <div class="buttons"><button type="button" id="fotoOriginalMaterial" class="secondary" disabled>Usar foto original autorizada</button><button type="button" id="limparFotoMaterial" class="secondary" disabled>Remover foto</button></div>
 <p class="muted" id="estadoFotoMaterial" role="status"></p>
 <div id="videoPreviaBox" hidden><h3>Prévia do vídeo</h3><video id="videoPrevia" controls playsinline preload="metadata" style="display:block;width:100%;max-width:340px;margin:12px auto;background:#111;border-radius:10px" aria-label="Prévia do vídeo gerado"></video><p id="videoPreviaEstado" role="status" class="muted"></p><a id="videoPreviaBaixar" class="app-link secondary" download>Baixar arquivo do vídeo</a></div>
-<details id="locucaoProduto"><summary>Roteiro e locução</summary><p class="muted">O roteiro é preparado automaticamente. A voz brasileira do aparelho, quando disponível, serve apenas para ouvir a prévia. Para exportar a narração, carregue um áudio autorizado.</p>
+<details id="locucaoProduto"><summary>Roteiro e locução</summary><p class="muted">O roteiro é preparado automaticamente. A voz brasileira do aparelho serve apenas para ouvir a prévia. Gere um WAV com o roteiro offline e Piper instalado em computador compatível, ou carregue um áudio autorizado. Nenhuma voz online é acionada.</p>
 <div class="buttons"><label for="vozLocalMaterial">Voz pt-BR instalada</label><select id="vozLocalMaterial" style="max-width:100%;padding:8px" disabled><option value="">Automática</option></select><label for="ritmoLocalMaterial">Ritmo</label><select id="ritmoLocalMaterial" style="padding:8px" disabled><option value="0.97">Conversado</option><option value="1.05">Dinâmico</option><option value="0.9">Calmo</option></select></div>
 <textarea id="roteiroLocucao" rows="3" readonly aria-label="Roteiro para locução" style="width:100%;font:inherit;padding:10px"></textarea><div class="buttons"><button id="ouvirLocucao" type="button" class="secondary" disabled>Ouvir roteiro</button><button id="pararLocucao" type="button" class="secondary">Parar voz</button><button id="copiarLocucao" type="button" class="secondary" disabled>Copiar roteiro</button><button id="copiarLocucaoGeral" type="button" class="secondary" disabled>Copiar narração genérica</button></div>
 <label for="audioLocucao">Áudio autorizado (opcional, até 11,5 segundos e 12 MB)</label><input id="audioLocucao" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" disabled><label style="display:flex;align-items:center;gap:8px"><input id="reusarLocucao" type="checkbox" style="width:auto" disabled>Este áudio é genérico e pode acompanhar todas as ofertas</label><div class="buttons"><button id="limparLocucao" type="button" class="secondary" disabled>Remover áudio</button><button id="videoLocucao" type="button" disabled>Gerar vídeo com locução</button></div><p id="estadoLocucao" class="muted" role="status">Nenhum áudio carregado.</p></details>
@@ -207,7 +207,8 @@ function atualizarMaterial(){
   ['Copiar link original',()=>{validarTextoWhatsApp(legendaProduto(p));copiar(p.link)}],
   ['Baixar arte 1:1',()=>baixarArteProduto(p,false)],
   ['Baixar arte 9:16',()=>baixarArteProduto(p,true)],
-  ['Gerar vídeo silencioso 12 s',()=>baixarVideoProduto(p)]
+  ['Gerar vídeo silencioso 12 s',()=>baixarVideoProduto(p)],
+  ['Baixar roteiro para voz neural offline',()=>baixarPedidoVoz(p)]
  ]){
   const btn=elemento('button',nome,'secondary');
   btn.disabled=gerandoVideo||(emTeste()&&nome==='Copiar link original');
@@ -337,6 +338,17 @@ function desenharProduto(canvas,p,foto=null,etapa=0,tempo=0){
  }finally{g.restore()}
 }
 function downloadMaterial(url,nome){const a=document.createElement('a');a.download=nome;a.href=url;a.click()}
+function criarPedidoVoz(p){
+ const roteiro=roteiroProduto(p);
+ return {schema:'radar-voz-1',previa:emTeste(),validade:p.validade,roteiro};
+}
+function baixarPedidoVoz(p){
+ const pedido=criarPedidoVoz(p);
+ const url=URL.createObjectURL(new Blob([JSON.stringify(pedido)],{type:'application/json'}));
+ downloadMaterial(url,nomeMaterial(p)+(pedido.previa?'-previa':'')+'-voz.json');
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ el('materialEstado').textContent='Roteiro baixado. Gere o WAV com o Piper local instalado e carregue no estúdio; nenhum áudio foi sintetizado no navegador.';
+}
 function baixarArteProduto(p,vertical){
  legendaProduto(p);const canvas=document.createElement('canvas');
  canvas.width=1080;canvas.height=vertical?1920:1080;
