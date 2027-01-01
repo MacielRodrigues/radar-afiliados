@@ -1,0 +1,41 @@
+# Radar Voz (Android) — 0.1-teste
+
+Aplicativo auxiliar para o estúdio v1.4.17. O motor de leitura do Android gera
+um WAV em cache privado e, depois de ouvirmos e confirmarmos, o operador pode
+salvar via seletor de documentos. Não é necessário integrar um servidor nem
+usar conta, cartão ou token. O manifesto não solicita permissões de rede,
+microfone ou armazenamento amplo. A voz escolhida é pt-BR, instalada e declara
+não exigir rede; o motor do sistema é outro aplicativo, portanto teste em
+modo avião após instalar a voz. A licença e a naturalidade dependem do motor
+e da voz instalados; confirme os termos comerciais antes de anúncios reais.
+
+## Teste no aparelho (Android 8.0+)
+
+1. Instale o APK de teste de origem autorizada. Ele está assinado com chave de
+   teste local, não chave definitiva de distribuição.
+2. Abra e toque em 'Usar roteiro fictício para testar'. Se não houver voz
+   offline brasileira, instale os dados de voz nas configurações do Android.
+3. Selecione a voz, confirme a autorização de uso, gere WAV, escute e salve.
+   Experimente o modo avião; não publique o material fictício.
+4. Quando disponível no ambiente aprovado, o estúdio exporta 'Baixar roteiro
+   para voz neural offline'. Importe o JSON neste aplicativo e use o WAV
+   retornado no seletor de áudio autorizado do estúdio.
+
+## Segurança e validação
+
+- O arquivo JSON aceita somente o esquema radar-voz-1 (quatro campos), até
+  16 KB, texto comercial identificado e validade futura.
+- Seleção explícita de voz e ritmo; sem fallback remoto; retorno assíncrono
+  aguardado, prazo máximo 45 s. Nenhuma postagem, agendamento ou credencial.
+- WAV PCM16 mono/estéreo, 8–96 kHz, 0,25–11,5 s, até 12 MB, não silencioso.
+  Arquivo longo recusado, não cortado; tente ritmo dinâmico.
+- A saída de teste conserva a marca PRÉVIA no nome; o vídeo gerado pelo estúdio
+  conserva a marca visual existente quando em prévia. O app não implanta o
+  estúdio. WAV/roteiros temporários ficam fora do repositório.
+- Teste JVM independente: WavCheckTest validou arquivo válido e recusa de
+  longo, curto, silêncio e truncamento. Código Java compilado com ECJ 3.38.0,
+  SDK 35, Build Tools 35.0.0; APK alinhado e assinatura v2/v3 verificada.
+  Não houve execução em Android físico nem avaliação auditiva da voz.
+- Para compilar, configure ANDROID_JAR, BUILD_TOOLS, ECJ_JAR, RADAR_KEYSTORE e
+  RADAR_KEYSTORE_PASS e execute build.sh. Não compartilhe a chave privada.
+  Se a assinatura mudar em outra versão de teste, reinstale o app.
