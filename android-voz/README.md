@@ -39,3 +39,17 @@ e da voz instalados; confirme os termos comerciais antes de anúncios reais.
 - Para compilar, configure ANDROID_JAR, BUILD_TOOLS, ECJ_JAR, RADAR_KEYSTORE e
   RADAR_KEYSTORE_PASS e execute build.sh. Não compartilhe a chave privada.
   Se a assinatura mudar em outra versão de teste, reinstale o app.
+
+## 0.2-teste — salvamento solicitado pelo operador
+
+O operador confirmou no Android físico a síntese e reprodução da voz
+pt-br-x-afs-local, ritmo Natural, 7,42 s; relatou que o seletor de salvamento
+não abria. Nesta candidata, a voz preferida é selecionada por padrão quando
+disponível, mantendo as outras opções e fallback local. Android 10+ usa
+MediaStore.Downloads para gravar diretamente em Downloads/Radar Voz, sem
+permissão ampla, com nome único e confirmação; entradas pendentes são
+removidas em falha. Android 8/9 mantém o seletor do sistema com feedback de erro.
+O WAV é reverificado e a validade conferida antes de concluir. O teste
+JVM de preferência/nome (5 verificações) passou; APK v2 compilado e assinado
+com a mesma chave de teste da versão anterior. O novo salvamento depende de
+confirmação no aparelho real. Nenhuma oferta ou configuração do robô foi alterada.

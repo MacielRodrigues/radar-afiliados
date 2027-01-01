@@ -2,6 +2,10 @@ package br.com.radarofertas.voz;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.media.MediaPlayer;
@@ -85,6 +89,9 @@ public final class MainActivity extends Activity {
             ArrayList<String> names=new ArrayList<>();for(Voice v:voices) names.add(v.getName()+" • qualidade "+v.getQuality());
             if(names.isEmpty())names.add("Nenhuma voz pt-BR offline instalada");
             voicePicker.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
+            ArrayList<String> identifiers=new ArrayList<>();
+            for(Voice v:voices) identifiers.add(v.getName());
+            if(!identifiers.isEmpty()) voicePicker.setSelection(VozPreferences.preferredIndex(identifiers));
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
                 @Override public void onStart(String id){}
                 @Override public void onDone(String id){main.post(()->complete(id));}
@@ -181,10 +188,43 @@ public final class MainActivity extends Activity {
         }catch(Exception e){releasePlayer();status.setText("Não foi possível ouvir o WAV.");}
     }
     private void savePicker(){
-        if(finished==null||!valid())return;
-        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("audio/wav");i.putExtra(Intent.EXTRA_TITLE,preview?"radar-PREVIA-nao-publicar.wav":"radar-voz.wav");
-        startActivityForResult(i,SAVE);
+        if(busy)return;
+        if(finished==null||!valid()){
+            status.setText("Gere um novo áudio: o roteiro venceu ou o WAV está indisponível.");update();return;
+        }
+        if(Build.VERSION.SDK_INT>=29){saveDirect();return;}
+        try{
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("audio/wav");i.putExtra(Intent.EXTRA_TITLE,VozPreferences.fileName(preview,System.currentTimeMillis()));
+            startActivityForResult(i,SAVE);
+        }catch(Exception e){status.setText("Não foi possível abrir o seletor de arquivos neste Android.");}
+    }
+    private void saveDirect(){
+        Uri uri=null;
+        try{
+            WavCheck.validate(finished);
+            String name=VozPreferences.fileName(preview,System.currentTimeMillis());
+            ContentValues values=new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME,name);
+            values.put(MediaStore.MediaColumns.MIME_TYPE,"audio/wav");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Radar Voz");
+            values.put(MediaStore.MediaColumns.IS_PENDING,1);
+            uri=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+            if(uri==null)throw new IOException("Não foi possível criar o arquivo em Downloads.");
+            try(InputStream in=new FileInputStream(finished);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                if(out==null)throw new IOException("Não foi possível escrever o arquivo.");
+                byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            }
+            if(!valid())throw new IOException("Oferta venceu durante a gravação.");
+            ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
+            if(getContentResolver().update(uri,done,null,null)!=1)throw new IOException("Não foi possível concluir o arquivo.");
+            status.setText("Áudio salvo com sucesso!\nDownloads/Radar Voz/"+name);
+            Toast.makeText(this,"Áudio salvo com sucesso!",Toast.LENGTH_LONG).show();
+        }catch(Exception e){
+            if(uri!=null){try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}}
+            status.setText("Não foi possível salvar o áudio: "+(e.getMessage()==null?"falha no armazenamento.":e.getMessage()));
+        }
+        update();
     }
     @Override protected void onActivityResult(int code,int result,Intent intent){
         super.onActivityResult(code,result,intent);
