@@ -1,0 +1,43 @@
+name: Compilar Radar Voz 0.3 (teste isolado)
+on:
+  push:
+    branches: [android-voz-v0-3-integridade]
+    paths: ['.github/workflows/radar-voz-teste.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compilar e assinar APK de teste
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd android-voz
+          SDK="$ANDROID_HOME"
+          BT="$SDK/build-tools/35.0.0"
+          PLATFORM="$SDK/platforms/android-35/android.jar"
+          test -f "$PLATFORM"
+          test -x "$BT/aapt2"
+          mkdir -p /tmp/radar-apk/classes /tmp/radar-apk/dex
+          OUT=/tmp/radar-apk
+          # Identificador distinto: não substitui o app 0.2 no celular.
+          sed -e 's/package="br.com.radarofertas.voz"/package="br.com.radarofertas.voz.teste03"/' -e 's/android:name=".MainActivity"/android:name="br.com.radarofertas.voz.MainActivity"/' -e 's/android:label="Radar Voz"/android:label="Radar Voz 0.3 Teste"/' AndroidManifest.xml > "$OUT/AndroidManifest.xml"
+          javac -source 8 -target 8 -bootclasspath "$PLATFORM" -d "$OUT/classes" $(find src -name '*.java')
+          "$BT/aapt2" link -o "$OUT/base.apk" -I "$PLATFORM" --manifest "$OUT/AndroidManifest.xml"
+          "$BT/d8" --min-api 26 --lib "$PLATFORM" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+          (cd "$OUT/dex" && zip -q -j "$OUT/base.apk" classes.dex)
+          "$BT/zipalign" -f -p 4 "$OUT/base.apk" "$OUT/aligned.apk"
+          # Chave efêmera exclusiva do pacote de teste; não é publicada.
+          keytool -genkeypair -keystore "$OUT/test.p12" -storetype PKCS12 -storepass android -keypass android -alias radar-voz-teste -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Radar Voz Teste"
+          "$BT/apksigner" sign --ks "$OUT/test.p12" --ks-key-alias radar-voz-teste --ks-pass pass:android --out "$OUT/Radar_Voz_Android_v0.3_Teste.apk" "$OUT/aligned.apk"
+          "$BT/apksigner" verify --verbose "$OUT/Radar_Voz_Android_v0.3_Teste.apk"
+          "$BT/aapt2" dump badging "$OUT/Radar_Voz_Android_v0.3_Teste.apk" | head -12
+          echo "RADAR_APK_SHA256 $(sha256sum "$OUT/Radar_Voz_Android_v0.3_Teste.apk" | cut -d' ' -f1)"
+          echo "RADAR_APK_BYTES $(stat -c%s "$OUT/Radar_Voz_Android_v0.3_Teste.apk")"
+          # Transporta apenas o APK público de teste no log, sem storage de artefatos.
+          base64 -w 120 "$OUT/Radar_Voz_Android_v0.3_Teste.apk" | sed 's/^/RADAR_APK_B64 /'
