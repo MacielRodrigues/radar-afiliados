@@ -53,3 +53,31 @@ O WAV é reverificado e a validade conferida antes de concluir. O teste
 JVM de preferência/nome (5 verificações) passou; APK v2 compilado e assinado
 com a mesma chave de teste da versão anterior. O novo salvamento depende de
 confirmação no aparelho real. Nenhuma oferta ou configuração do robô foi alterada.
+
+## 0.3-teste — integridade do WAV salvo (01/01/2027)
+
+Candidata baseada no Android 0.2 já usado pelo operador. Mantém a voz local
+preferida, a síntese automática a partir do roteiro do estúdio, os ritmos e
+a revisão antes de salvar. Nenhum envio, integração paga ou deploy.
+
+- Android 10+: grava em Downloads/Radar Voz, fecha o arquivo, relê e compara
+  cada byte com o WAV validado no cache antes de liberar a entrada pendente;
+  verifica novamente após a liberação. Se falhar, tenta excluir a entrada.
+- Android 8/9: grava pelo seletor e relê o arquivo antes de confirmar. Se
+  falhar, não use a saída; o provedor pode ter deixado um arquivo incompleto.
+- Só mostra "WAV salvo e verificado" quando o conteúdo confere; exibe bytes.
+  O estúdio diferencia arquivo de 0 bytes, arquivo incompleto e erro de codec.
+- Abra o JSON no Radar Voz, gere e ouça, salve; selecione exatamente o WAV em
+  Downloads/Radar Voz no estúdio. O navegador continua sem exportar Web Speech.
+- Teste Java isolado (AudioExportTest): oito verificações passaram, incluindo
+  gravação íntegra, saída vazia, truncamento, corrupção, bytes extras, leitura
+  ou escrita indisponível e falha ao fechar. Testes Node do estúdio: 15 passaram
+  (10 de regressão, 3 de importação e 2 de pedido/sincronização).
+
+Limites: o arquivo que falhou no celular não foi fornecido para inspeção; a
+causa exata ainda não está confirmada. Não houve compilação APK, pois o
+ambiente não dispõe de SDK/Build Tools Android nem da chave de assinatura
+original; não houve teste do MediaStore nem síntese no dispositivo real.
+A naturalidade e a licença comercial da voz instalada ainda dependem do
+teste e da verificação no dispositivo. O fluxo entre aplicativo e navegador
+é manual, sem publicação automática. Não promover sem autorização.

@@ -142,3 +142,13 @@ automáticos) e FFmpeg, com três ritmos, verificação de duração e WAV pront
 para importar no estúdio. Não há síntese neural direta no navegador Android.
 Nenhuma alteração de cron, Workers, flags, fila, Telegram, Shopee ou WhatsApp.
 Ver midia-local/README.md. Sem deploy; teste de modelo neural real pendente.
+
+## Candidata Android Radar Voz 0.3 — salvamento verificado (01/01/2027)
+
+Continua a branch Android 0.2, sem promover main. Corrige a confirmação
+prematura de salvamento: o app verifica a saída por releitura integral e
+o estúdio recusa arquivos vazios/incompletos com diagnóstico específico.
+O roteiro pode ser aberto no Radar Voz (Android) ou no Piper (computador);
+voz local escolhida, escuta, validação e importação continuam sem custo
+de serviço. Veja android-voz/README.md para testes e limitações.
+Nenhum deploy ou publicação; Android real e APK da nova candidata pendentes.

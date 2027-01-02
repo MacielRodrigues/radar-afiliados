@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
         listen=button(root,"Ouvir áudio gerado",v->play());
         save=button(root,"Salvar WAV para o estúdio",v->savePicker());
         status=label("Procurando vozes offline…",15,ink);status.setPadding(0,dp(14),0,0);root.addView(status);
-        root.addView(label("Depois, abra o estúdio no navegador e carregue o WAV na opção de áudio autorizado. Não há envio automático.",14,ink));
+        root.addView(label("Depois, abra o estúdio no navegador e carregue o WAV na opção de áudio autorizado. O arquivo salvo será conferido byte a byte. Não há envio automático.",14,ink));
         tts=new TextToSpeech(this, result->main.post(()->initTts(result)));
         update();
     }
@@ -211,15 +211,17 @@ public final class MainActivity extends Activity {
             values.put(MediaStore.MediaColumns.IS_PENDING,1);
             uri=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
             if(uri==null)throw new IOException("Não foi possível criar o arquivo em Downloads.");
-            try(InputStream in=new FileInputStream(finished);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
-                if(out==null)throw new IOException("Não foi possível escrever o arquivo.");
-                byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
-            }
+            final Uri target=uri;
+            AudioExport.writeVerified(finished,
+                ()->getContentResolver().openOutputStream(target,"wt"),
+                ()->getContentResolver().openInputStream(target));
             if(!valid())throw new IOException("Oferta venceu durante a gravação.");
             ContentValues done=new ContentValues();done.put(MediaStore.MediaColumns.IS_PENDING,0);
             if(getContentResolver().update(uri,done,null,null)!=1)throw new IOException("Não foi possível concluir o arquivo.");
-            status.setText("Áudio salvo com sucesso!\nDownloads/Radar Voz/"+name);
-            Toast.makeText(this,"Áudio salvo com sucesso!",Toast.LENGTH_LONG).show();
+            long bytes=AudioExport.verify(finished,()->getContentResolver().openInputStream(target));
+            if(!valid())throw new IOException("Oferta venceu durante a gravação.");
+            status.setText("WAV salvo e verificado: "+bytes+" bytes.\nDownloads/Radar Voz/"+name+"\nSelecione este arquivo no estúdio.");
+            Toast.makeText(this,"WAV salvo e verificado!",Toast.LENGTH_LONG).show();
         }catch(Exception e){
             if(uri!=null){try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}}
             status.setText("Não foi possível salvar o áudio: "+(e.getMessage()==null?"falha no armazenamento.":e.getMessage()));
@@ -234,13 +236,18 @@ public final class MainActivity extends Activity {
             else if(code==SAVE){
                 if(finished==null||!valid())throw new IOException("Roteiro vencido ou áudio indisponível.");
                 WavCheck.validate(finished);
-                try(InputStream in=new FileInputStream(finished);OutputStream out=getContentResolver().openOutputStream(intent.getData(),"w")){
-                    if(out==null)throw new IOException("Não foi possível salvar.");
-                    byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
-                }
-                status.setText("WAV salvo. Carregue-o no estúdio; nenhuma oferta foi enviada.");
+                final Uri target=intent.getData();
+                long bytes=AudioExport.writeVerified(finished,
+                    ()->getContentResolver().openOutputStream(target,"wt"),
+                    ()->getContentResolver().openInputStream(target));
+                if(!valid())throw new IOException("Oferta venceu durante a gravação.");
+                status.setText("WAV salvo e verificado: "+bytes+" bytes. Carregue-o no estúdio; nenhuma oferta foi enviada.");
             }
-        }catch(Exception e){status.setText(e.getMessage()==null?"Falha ao acessar o arquivo.":e.getMessage());}
+        }catch(Exception e){
+            String message=e.getMessage()==null?"Falha ao acessar o arquivo.":e.getMessage();
+            if(code==SAVE)message="WAV não confirmado. Não use o arquivo; tente salvar novamente. "+message;
+            status.setText(message);
+        }
         update();
     }
     private void releasePlayer(){if(player!=null){player.release();player=null;}}
